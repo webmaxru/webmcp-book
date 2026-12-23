@@ -51,3 +51,13 @@ Chapter 5 is the method’s home. Listing 5.2 adds `undefined waitForToolsUntil(
 ## Follow-up: synchronous throw (27 November 2026)
 
 Listing 5.7 wraps `waitForToolsUntil?.()` in `try` and catches `InvalidStateError` and `NotAllowedError`. The return of `toolsUpdated` stays outside that `try`. Other exceptions are rethrown. The rollback inside the promise is unchanged. Not run in a browser. The exact listing text is in `editorial/fidelity-ledger-wait-for-tools-until.md`.
+
+## December 2026 actualization (23 December 2026)
+
+Dual homes, generic tools, required `naturalLanguageProperties` fields, Table 5.2, silent flat-to-`toolManager` failure warning. Listing 5.3 is the canonical `registerAgentTool()` helper; reconciliation 23 Dec: flat definition, feature-detect `window.toolManager` first, regroup, throw on missing `description`/`inputSchema`/`outputSchema`, no synthesized schema. Listing 5.7 uses the helper. Note `ch05-dec` added.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.
+
+## Verification hedge update (23 December 2026)
+
+Hedges updated after the 23 December 2026 verification runs. Chapter suite re-ran on Chromium 156 and passed, Listing 5.7 included. Spec-shape regrouping and throw policy exercised against a `toolManager` mock. `webmcp-types` December typecheck result recorded, with no `toolManager` types verified. Chrome 160 not run. Flag kept: prose credits Listing 5.3 with a `waitForToolsUntil` helper the printed file does not export. Shared evidence: `editorial/fidelity-ledger-dec-2026.md` and `VALIDATION.md`.

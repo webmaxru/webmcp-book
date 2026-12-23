@@ -6,6 +6,32 @@ Each version is a Git tag `vX.Y.Z`. Its GitHub Release carries the PDF, the EPUB
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-23
+
+The December 2026 actualization. The specification text and Chrome's trial documentation no longer describe the same registration shape, so this edition teaches both. Chrome's documented shape stays the runnable one: flat fields on `document.modelContext.registerTool()`, `document.modelContext.executeTool()` and `document.modelContext.waitForToolsUntil()`. The specification text read on 23 December 2026, after pull request #429 of 22 December, registers through `window.toolManager`, nests the agent-facing fields in `naturalLanguageProperties`, and executes with `tool.execute()`. Listings and guidance put the difference behind feature detection in one adapter. Nothing in this edition was run in a new browser build. On 23 December 2026 the demo suites were re-run on Chromium 156, all 20 projects green, the listings were checked byte-identical to the demos (106 of 106 path-labelled listings), and the book linted, tested (95 tests) and built clean at version 3.2.0. The spec shape was exercised against a `toolManager` mock only. No Chrome build shipping `window.toolManager` was verified. The Chromium 156 observations keep their original dates, and `tools/book.json` keeps its Chrome 156 and 27 October 2026 pins for that reason. The December claims and runs are recorded in VALIDATION.md.
+
+Thanks to Francesco Marinoni Moretto for the close reading behind the Chapter 16 and 17 corrections below.
+
+### Added
+
+- The December specification shape across the API chapters and appendices: `window.toolManager.registerTool()`, `naturalLanguageProperties` (optional as a whole, with `description`, `inputSchema` and `outputSchema` required inside it), tools without that part that other documents can call but the browser agent does not see, `tool.execute()`, and the new homes of `waitForToolsUntil()` and the `toolactivated` and `toolcancel` events. `document.modelContext` keeps `getTools()` and `ontoolchange` in that text.
+- Chapter 17: the generic cross-environment direction is now specification text (pull requests #416, #417 and #420), not only an explainer. Mozilla's move to a positive standards position on 16 December 2026 is recorded with its limit. It is a position, not a shipping decision.
+- Chapter 16: Shopify's `navigate_checkout` tool and three-page checkout, next to the one-page checkout the November reading described.
+- Glossary, resources and migration material for the dual shape, including the flat-to-`naturalLanguageProperties` conversion and the `outputSchema` a catalog now needs before it converts.
+
+### Changed
+
+- Browser and standards status to 23 December 2026: Chrome 159 stable on 8 December with optional flat `outputSchema`, Chrome 160 in early stable from 9 December with the `Tool` interface and `waitForToolsUntil()` and full stable scheduled for 5 January 2027, the declarative API still in Chrome's trial documentation and still out of the specification, and Opera's support listing. The origin-trial extension reported in December and the specification draft's date stamp were not verified against their primary pages for this edition, and the text says so where it mentions them.
+- The proposed Agentic Web Working Group charter went to W3C Advisory Committee review on 10 December 2026, with public comments open until 15 January 2027. Its one normative deliverable is Site Capabilities for Agents, with the WebMCP specification as its initial input. Agent Identity and Agent Delegation are tentative deliverables.
+- Chapter 16: `navigate_to_storefront` is registered only when the store has an online storefront. The AP2 mandates paragraph now separates the two signing options. In the trusted platform option the platform signs with its own server-side key after obtaining consent elsewhere. In the credential option the user's wallet signs with the private key of the user's payment credential.
+- Article 8(2) is cited in full as Directive 2011/83/EU in Chapters 16 and 17, with the trader's duty and the consequence that a consumer who was not asked to acknowledge the obligation to pay "shall not be bound by the contract or order".
+- `tools/book.json` moves to version 3.2.0 and "Third edition, December 2026". The `chrome_version` and `spec_date` pins stay at 156 and 27 October 2026 because those are the tested and originally pinned baselines. Raising them would imply a browser run and a verified draft stamp that this edition does not have. That decision is flagged for the author in VALIDATION.md.
+
+### Fixed
+
+- Chapter 16 no longer says the first `complete_checkout` call always opens a review step. The review step exists only where the store has configured one. Without it the call places the order, and the buyer's yes rests on the agent asking first, as Shopify's documentation requires. The chapter summary says the same.
+- Chapter 17 gives the Article 8(2) quotation its antecedent and names Francesco Marinoni Moretto there, as Chapter 16 already did. The stale charter-refinement estimate (about 10 November 2026) is replaced by the review dates above.
+
 ## [3.1.1] - 2026-11-27
 
 ### Added

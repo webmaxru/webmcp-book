@@ -33,3 +33,7 @@ Kari is “the product lead”. Jonas is “the front-end lead”. “Kari is im
 ## Flags
 
 The frequency claim is generalized. “Often” is the contract’s replacement, not a count of planning meetings. “Low-cost” keeps a cost judgment and drops the personal superlative. It is not a measured price.
+
+## December 2026 actualization (23 December 2026)
+
+Prose and footnote edits only, for Francesco Marinoni Moretto's points 1 to 4 and the Shopify `navigate_checkout` finding. Fences, tables and figures unchanged. Footnotes ch16-26, ch16-30, ch16-31 and ch16-32 gained December read dates and the EUR-Lex reference. Quotes kept verbatim: "use the same state as the checkout UI", "don't grant it", "are stored as evidence of user consent", "an open question". New quote from Directive 2011/83/EU Article 8(2): "the consumer shall not be bound by the contract or order". The November storefront fetches stay dated 4 November 2026. Nothing was run.

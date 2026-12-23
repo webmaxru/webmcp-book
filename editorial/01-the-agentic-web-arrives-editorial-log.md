@@ -42,3 +42,9 @@ Register override: professional developer book. Blog scaffolding and named ficti
 ## Reconciliation (22 November 2026)
 
 “It is also Trailhead’s problem” restored the original move into the four site-side points: “Consider the tent purchase from Trailhead’s side.” No claim added.
+
+## December 2026 actualization (23 December 2026)
+
+December 2026 status: Chrome 159 stable (8 Dec), 160 early stable/full stable 5 Jan 2027, flat trial shape vs spec `toolManager` shape, Opera AI/Neon Chat (10 Dec), spec pinned through PR #429. Note `ch01-dec` added.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.

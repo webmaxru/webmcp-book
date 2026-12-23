@@ -39,3 +39,13 @@ Appendix A’s IDL is the 24 November 2026 index, including `waitForToolsUntil`.
 ## Follow-up: listing roles (27 November 2026)
 
 Section A.3 no longer cites Listing 5.7 and Listing 10.12 as the same call. Listing 5.7 is the rollback inside the promise. Listing 10.12 leaves a successful registration in place. The same paragraph says Listings 5.7, 10.12 and 17.2 catch the synchronous `InvalidStateError` or `NotAllowedError`. The IDL excerpt and the numbered steps are unchanged. Not run in a browser.
+
+## December 2026 actualization (23 December 2026)
+
+Dual-shape reference: Listing A.1 spec IDL through PR #429, new Table A.0, updated tables, execution feature-detect. Note `appa-dec` added. Declarative event home under `toolManager` undefined.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.
+
+## Verification hedge update (23 December 2026)
+
+Hedges updated after the 23 December 2026 verification runs. Suite re-ran on Chromium 156, 26 checks passed, flat shape. Error-table row for missing `naturalLanguageProperties` fields now separates the untested browser Web IDL conversion from the helper's mock-exercised `TypeError`. Other not-tested rows, the JavaScript-value return and the draft date stamp hedges unchanged. Shared evidence: `editorial/fidelity-ledger-dec-2026.md` and `VALIDATION.md`.

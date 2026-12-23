@@ -35,3 +35,13 @@ Register override: professional developer book. Blog scaffolding and named ficti
 ## Pass: waitForToolsUntil (27 November 2026)
 
 Chapter 15 sets the published draft date to 24 November 2026 (retrieved 27 November). Table 15.1 gains the #373 row. Listing 15.2 lists `waitForToolsUntil` when the function exists. The 2 November Chromium 156 result is left as a result of the previous listing. Sources and the listing ledger: `editorial/fidelity-ledger-wait-for-tools-until.md`.
+
+## December 2026 actualization (23 December 2026)
+
+Full December status rewrite: Table 15.1 December rows, Mozilla neutral to positive 16 Dec (position, not ship), WebKit oppose, Opera Chromium-based, charter Advisory Committee review 10 Dec/comments to 15 Jan 2027, hedged origin-trial extension, no Intent to Ship found. Listing 15.2 dual-shape; reconciliation adds missing-field throw, caught per tool with a warning. Note `ch15-dec` added.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.
+
+## Verification hedge update (23 December 2026)
+
+Hedges updated after the 23 December 2026 verification runs. Listing 15.2 re-ran on Chromium 156 in its December form and the suite passed. `waitForToolsUntil` is absent in that build, and a Chrome 160 shim makes the detector list it. Origin-trial extension to Chrome 166, ship-before-166 and consumer December shape support remain not primary-verified or not re-checked. Shared evidence: `editorial/fidelity-ledger-dec-2026.md` and `VALIDATION.md`.

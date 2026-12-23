@@ -56,3 +56,12 @@ Register override: professional developer book. Blog scaffolding and named ficti
 - Flags (gaps, unsupported claims, likely factual problems). Write "None" if none.
   - None in the claims. The three phrases above were blog register. A later check showed the baseline “quote” crossed a fence, so they were not real quotations. Reconciliation removed “of course”, “which makes sense if you think about it”, and “We’ll come back to it below”. The observations and the forward reference stay.
 
+## December 2026 actualization (23 December 2026)
+
+Declarative API Chrome-only and out of spec through 22 Dec 2026; event target and `naturalLanguageProperties` relation undefined under `ToolManager`; `tooltitle` not taught. Note `ch08-dec` added. October ship wording dated, not re-run.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.
+
+## Verification hedge update (23 December 2026)
+
+Hedges updated after the 23 December 2026 verification runs. Suite re-ran on Chromium 156, 17 of 17 passed. Not re-run on Chrome 159 or 160. Declarative `tooltitle` still not verified against a current build or Chrome's page, and still not taught as current behaviour. Shared evidence: `editorial/fidelity-ledger-dec-2026.md` and `VALIDATION.md`.

@@ -62,3 +62,13 @@ Register override: professional developer book. Blog scaffolding and named ficti
 ## Pass: waitForToolsUntil (27 November 2026)
 
 Chapter 7 notes that `waitForToolsUntil()` throws `NotAllowedError` and that `getTools()` does not wait. Listing 7.4 is unchanged. Sources and the listing ledger: `editorial/fidelity-ledger-wait-for-tools-until.md`.
+
+## December 2026 actualization (23 December 2026)
+
+`exposedTo = []`, `tools` policy name unchanged, generic discovery/filtering, execution move to `tool.execute()`. Reconciliation 23 Dec: Listing 7.3 local helper renamed `registerAgentTool()`, throws on missing fields, and its three Supportly tools now declare real `outputSchema` values instead of a synthesized default. Note `ch07-dec` added.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.
+
+## Verification hedge update (23 December 2026)
+
+Hedges updated after the 23 December 2026 verification runs. Suite re-ran on Chromium 156, 31 checks passed, dual-shape edits included in the flat shape. Chrome 159, Chrome 160, `source` equality on Chrome 160, isolated-world `window.toolManager` and the JavaScript-value return remain not tested or not verified. Shared evidence: `editorial/fidelity-ledger-dec-2026.md` and `VALIDATION.md`.

@@ -71,3 +71,13 @@ Register override: professional developer book. Blog scaffolding and named ficti
 ## Pass: waitForToolsUntil (27 November 2026)
 
 Chapter 6 no longer says issue #328 has no decision. Pull request #373 merged the method. `toolchange` is still one event per change. Issue #374 remains open. Sources and the listing ledger: `editorial/fidelity-ledger-wait-for-tools-until.md`.
+
+## December 2026 actualization (23 December 2026)
+
+Annotations nested in `naturalLanguageProperties`; generic tools have none; event and execution homes updated; Listing 6.5 dual-home event target. Note `ch06-dec` added. December demo edits not run.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.
+
+## Verification hedge update (23 December 2026)
+
+Hedges updated after the 23 December 2026 verification runs. Suite re-ran on Chromium 156, 73 checks passed, December edits to Listings 6.1 and 6.5 included in the flat shape. Their `toolManager` branch was not run in a Chrome build. This chapter's mock still speaks only the flat shape. Shared evidence: `editorial/fidelity-ledger-dec-2026.md` and `VALIDATION.md`.
