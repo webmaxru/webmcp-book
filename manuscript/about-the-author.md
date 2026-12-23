@@ -17,3 +17,18 @@ Find Maxim and his projects here:
 - agentprose: <https://github.com/webmaxru/agentprose> and <https://www.npmjs.com/package/agentprose>
 - The `webmcp` skill: <https://github.com/webmaxru/web-ai-agent-skills>
 - AI-Native Dev marketplace: <https://github.com/webmaxru/ai-native-dev>
+
+## About the Technical Reviewer
+
+Francesco Marinoni Moretto was the technical reviewer for Chapters 16 and 17 of this book.
+
+Francesco Marinoni Moretto is an independent researcher based in Milan. He works on agentic commerce: how AI agents search, compare and buy on behalf of people, and what this changes for merchants.
+
+He maintains the Agentic Standards Map, a free online guide to the standards being written for agentic commerce. Every entry has a dated source. He is also the author of *Selling to Agents* (Affero Press, 2026), a book for merchants on the same subject.
+
+He takes part in the work on several of these standards. In the Universal Commerce Protocol, he is an independent member of the working group for Europe, the Middle East and Africa. At the Agentic AI Foundation, he contributes to the Agentic Commerce Working Group. At the IETF, he is the author of the Verification Lease, a draft on when an AI agent needs fresh proof that it still works correctly.
+
+Find Francesco and his work here:
+
+- Agentic Standards Map: <https://frmoretto.github.io/agentic-standards-map/>
+- GitHub: <https://github.com/frmoretto>

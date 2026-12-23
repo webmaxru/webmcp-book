@@ -1277,3 +1277,7 @@ Maxim Salnikov is a Senior Solution Engineer at Microsoft and a Google Developer
 ## Catch-up release 3.2.1 (23 December 2026)
 
 Content identical to the manually merged PR #25 (main `9d44847`); version bumped to 3.2.1 per RELEASING scenario 10 so the controller can publish and deploy the web edition. No manuscript changes in this release.
+
+## Francesco credit and UCP transport update 3.2.2 (23 December 2026)
+
+Francesco Marinoni Moretto consented by email (forwarded by Maxim, 23 December 2026) to be mentioned as technical reviewer for Chapters 16 and 17 and supplied the biography now in About the Author. UCP claims verified primary on 23 December 2026 in Universal-Commerce-Protocol/ucp: PR #1183 merged 17 December 2026 adding `webmcp` to the service transport enum (name only, not in published 2026-08-25); PR #1073 binding draft still open, mid-January 2027 release stated as plan; Marinoni Moretto's Article 8(2) comment of 12 December 2026 is a proposal, no adoption seen. Nothing run; prose and footnote edits only.

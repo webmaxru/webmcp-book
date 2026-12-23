@@ -16,3 +16,7 @@ Register override: professional developer book. Blog scaffolding and named ficti
 - Generalized: None.
 - Kept on purpose: Role, dates, install count (531 on 2 November 2026), both Chrome documentation titles, community roles, the other book, and the link list. `{sample: true}` and the H1 were not touched.
 - Flags (gaps, unsupported claims, likely factual problems). Write "None" if none. None.
+
+## Francesco credit (23 December 2026)
+
+- Added About the Technical Reviewer section: Francesco Marinoni Moretto, technical reviewer for Chapters 16 and 17, biography as supplied by him (consent by email forwarded by Maxim), Agentic Standards Map and GitHub links. Maxim remains sole author in metadata and title.
