@@ -40,3 +40,13 @@ Register override: professional developer book. Blog scaffolding and named ficti
 ## Pass: waitForToolsUntil (27 November 2026)
 
 Chapter 14 records Chrome 160.0.8185.0 as a later canary than the `Tool` build. This chapter’s tests were not re-run. The web-platform-tests directory was not re-counted on 27 November 2026. Sources and the listing ledger: `editorial/fidelity-ledger-wait-for-tools-until.md`.
+
+## December 2026 actualization (23 December 2026)
+
+Tool-object testing (explicit reads, stringify, spread, `structuredClone`, null members, `source`, stale failure), dual-shape mock requirements, output-schema contract. Note `ch14-dec` added. December listings not run.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.
+
+## Verification hedge update (23 December 2026)
+
+Hedges updated after the 23 December 2026 verification runs. Chapter suite re-ran on Chromium 156 and passed. The companion repository now carries both mocks. The `toolManager` mock test proved regrouping, the throw policy, generic tools and the `tool.execute()` JSON-string path. No Chrome 159, Chrome 160 or `toolManager` build was run, and the text says the mock is still the only place the new shape runs. Shared evidence: `editorial/fidelity-ledger-dec-2026.md` and `VALIDATION.md`.

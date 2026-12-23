@@ -38,3 +38,9 @@ Register override: professional developer book. Blog scaffolding and named ficti
 - Generalized: Lars to “a customer” / “the customer” (the questions, the server added once, the calendar the server cannot see, the laptop, both questions on the wire, the assistant versus trailhead.example). “his favourite” dropped with the character.
 - Kept on purpose: Trailhead, Jotunheimen, the two questions, 4,000 kroner, the Fjellheim 2 Tent, 3,499 NOK, rating 4.6, order TH-100231, Posten, Saturday, the assistant, the desktop app, the laptop, the tab, trailhead.example. Every measurement “I” (“I captured”, “the draft I checked”, “When I re-checked”, “While testing, I also put”, “when I fetched”). “as I write” for which revision the chapter follows. Tutorial “we” after the opening (“we come back”, “the server we build”, “as we’ll see”, “we need”, “we talk”, “before we meet”, “as we saw”), because those sections were already technical. Code fences, tables, figures, footnotes, and the H1 untouched.
 - Flags: None. The fidelity checker’s two missing “quotes” on this file are present in the same way on HEAD. They are baseline strings that skip a fenced listing. Restoring the file does not clear them, and the fences were not edited.
+
+## December 2026 actualization (23 December 2026)
+
+Elicitation still absent through 22 Dec 2026; closing transition updated to the dual shape. Note `ch03-dec` added.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.

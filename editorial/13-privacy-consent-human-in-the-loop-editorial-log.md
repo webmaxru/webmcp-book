@@ -35,3 +35,9 @@ Register override: professional developer book. Blog scaffolding and named ficti
 - Kept on purpose: “I recommend this trade-off for money” replaces “Personally for me”. The recommendation stays marked as the author’s, not as a spec rule, and the behavior it describes was already in Listing 13.2. “a page I co-authored” stays. Quoted agent speech “I’ve opened the order for you to confirm” stays. No Lars, Kari, or Jonas. Five fences, two figures, 33 footnotes, and 75 baseline quotes were not edited. There is no table.
 - Flags (gaps, unsupported claims, likely factual problems). Write "None" if none.
   - None. The commit-point trade-off is now explicitly the author’s recommendation. The chapter does not claim a spec requires the order to finish after the click.
+
+## December 2026 actualization (23 December 2026)
+
+No December consent mechanism; `consequentialHint` nested, generic tools still need page confirmation, elicitation absent, Directive 2011/83/EU Article 8(2) cross-reference to Chapter 16. Note `ch13-dec` added.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.

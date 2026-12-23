@@ -1,5 +1,5 @@
 {sample: true}
-# Chapter 5: Registering Tools with `document.modelContext`
+# Chapter 5: Registering Tools
 
 > *“WebMCP tool declaration should be clear, without a need for developers or agents to look at outputs and retry.”*
 >
@@ -7,9 +7,9 @@
 
 ## Back to Listing 4.1
 
-Chapter 4 ended with about twenty-five lines of JavaScript: Fjord Table’s first tool, `search_availability`, registered on `document.modelContext` and wrapped around the same function the site’s date picker already calls. It was there to give you a feel for the API, so Chapter 4 moved past most of the details quickly. This chapter goes back over it slowly.
+Chapter 4 ended with about twenty-five lines of JavaScript: Fjord Table’s first tool, `search_availability`, registered in Chrome’s flat trial shape on `document.modelContext` and wrapped around the same function the site’s date picker already calls. It was there to give you a feel for the API, so Chapter 4 moved past most of the details quickly. This chapter goes back over it slowly.
 
-Here is the tool again, with numbered markers for the sections of this chapter. This copy is not Listing 4.1 plus comments. It also declares an `outputSchema`, which Listing 4.1 does not, so Listing 4.1 is not a contiguous excerpt of the runnable file.
+Here is the tool again, with numbered markers for the sections of this chapter. This copy is not Listing 4.1 plus comments. It also declares an `outputSchema`, which Listing 4.1 does not, so Listing 4.1 is not a contiguous excerpt of the runnable file. The dictionary below is the flat form Chrome 159 and 160 run. In current spec text the same fields, apart from `name` and `execute`, sit inside `naturalLanguageProperties`, and registration happens on `window.toolManager`. Listing 5.3 is the bridge, and it is the code to copy. This listing stays flat so that each field can be taken apart once, in the form you write.
 
 **Listing 5.1** `fjord-table/search-availability.js` (excerpt, with numbered markers added) — annotated registration, including `outputSchema`
 
@@ -58,7 +58,7 @@ if ('modelContext' in document) {                                   // ①
 
 The markers are: ① feature detection and secure contexts, ② the shape of `registerTool()` and the dictionary it takes, ③ names, titles and descriptions, ④ the input schema, ⑤ the `execute` callback and what happens to its return value, and ⑥ unregistration with an `AbortSignal`. Along the way Fjord Table gets its second tool, `book_table`, which is the one that actually changes something. The annotation line and the `signal` inside `execute` get a brief mention here and the full treatment in Chapter 6.
 
-Registration, as this chapter teaches it, was checked against the WebMCP Draft Community Group Report dated 27 October 2026, the newest draft on 2 November 2026. That part of the IDL matches the 15 October draft the first edition used. The changes in between were in prose, not in `registerTool()`.[^ch05-2] What `getTools()` returns did change later. Pull request #348, merged 19 November 2026, replaced `RegisteredTool` with a `Tool` interface (Chapter 7 and Appendix E). The draft that contains it is dated 23 November 2026. Pull request #373, merged 24 November 2026, then added `waitForToolsUntil()`. The published draft of that date includes it. The Chromium 156 observations in this chapter were not re-run for that method. Where the chapter says what Chrome does, that was observed in Chromium 156 with the `WebMCPTesting` feature switched on, first on 15 October 2026 and again, with identical results, on 2 November 2026.[^ch05-3] Those observations are not a description of Chrome 160. Chrome’s developer documentation and the open issues in the `webmachinelearning/webmcp` repository were re-checked on 2 November, and the `Tool` change was checked against the specification on 23 November 2026. Where Chrome and the draft disagree, I say so.
+Registration, as this chapter first taught it, was checked against the WebMCP Draft Community Group Report dated 27 October 2026, the newest draft on 2 November 2026.[^ch05-2] December changed the registration surface twice, and this chapter now teaches both shapes. Chrome’s documented trial shape stayed flat on `document.modelContext`, gained optional `outputSchema` in Chrome 159 stable (8 December 2026), and gained `waitForToolsUntil()` on `document.modelContext` in Chrome 160. Spec text moved registration to `window.toolManager` on 14 December 2026 (pull request #416), nested the model-facing fields in `naturalLanguageProperties`, made that dictionary optional as a whole on 16 December (pull request #417) while keeping `description`, `inputSchema` and `outputSchema` required inside it, and moved execution to `tool.execute()` on 18 December (pull request #420). The spec text for this update was read on 23 December 2026, through pull request #429 of 22 December. I have not verified `window.toolManager` in a Chrome stable or origin-trial build. Chromium code for it sits behind an experimental `WebMCPv2` flag.[^ch05-dec] Pull request #348, merged 19 November 2026, replaced `RegisteredTool` with a `Tool` interface (Chapter 7 and Appendix E), and pull request #373, merged 24 November 2026, added `waitForToolsUntil()`. The Chromium 156 observations in this chapter were re-run on 23 December 2026, in Chromium 156, as part of this chapter's demo suite, which passed. They were not re-run on Chrome 159 or 160, and no `toolManager` build was run. The helper's spec-shape regrouping and throw policy were exercised against a `toolManager` mock that day (Chapter 14). Where the chapter says what Chrome does, that was observed in Chromium 156 with the `WebMCPTesting` feature switched on, first on 15 October 2026 and again, with identical results, on 2 November 2026.[^ch05-3] Those observations are historical. They are not a description of Chrome 159 or 160. Where Chrome’s trial shape and current spec text disagree, I say so.
 
 ![Figure 5.1 — The life of a WebMCP tool, from registration through discovery to a call and its result. Everything that crosses between the page and an agent crosses as a JSON string.](images/figure-5-1.png)
 
@@ -66,32 +66,47 @@ Figure 5.1 is a map of the whole chapter. Your page never hands the agent a live
 
 ## Where the API lives
 
-### One `ModelContext` per document
+### Two homes, one registry per document
 
-The specification adds a single attribute to `Document`:
+Current spec text adds one attribute to `Window` and keeps one on `Document`. Chrome’s trial shape puts registration on the `Document` attribute instead. Listing 5.2 is the spec shape, read on 23 December 2026 through pull request #429. The flat Chrome dictionary is Table 5.2.
 
-**Listing 5.2** WebMCP specification, IDL excerpt — the registration surface, including `waitForToolsUntil()` from the 24 November 2026 draft
+**Listing 5.2** WebMCP specification, IDL excerpt — registration on `ToolManager`, discovery on `ModelContext` (spec text through pull request #429, 22 December 2026)
 
 ```webidl
+partial interface Window {
+  [SecureContext] readonly attribute ToolManager toolManager;
+};
+
 partial interface Document {
   [SecureContext, SameObject] readonly attribute ModelContext modelContext;
 };
 
 [Exposed=Window, SecureContext]
-interface ModelContext : EventTarget {
-  Promise<undefined> registerTool(ModelContextTool tool,
-                                  optional ModelContextRegisterToolOptions options = {});
+interface ToolManager : EventTarget {
+  Promise<undefined> registerTool(ToolManagerTool tool,
+      optional ToolManagerRegisterToolOptions options = {});
   undefined waitForToolsUntil(Promise<any> promise);
-  // getTools(), executeTool() and three event handlers omitted (Chapter 7, Chapter 6)
+  attribute EventHandler ontoolactivated;
+  attribute EventHandler ontoolcancel;
 };
 
-dictionary ModelContextTool {
+[Exposed=Window, SecureContext]
+interface ModelContext : EventTarget {
+  Promise<sequence<Tool>> getTools(optional ModelContextGetToolOptions options = {});
+  attribute EventHandler ontoolchange;
+};
+
+dictionary ToolManagerTool {
   required DOMString name;
+  NaturalLanguageProperties naturalLanguageProperties;
+  required ToolExecuteCallback execute;
+};
+
+dictionary NaturalLanguageProperties {
   USVString title;
   required DOMString description;
-  object inputSchema;
-  object outputSchema;
-  required ToolExecuteCallback execute;
+  required object inputSchema;
+  required object outputSchema;
   ToolAnnotations annotations;
 };
 
@@ -102,15 +117,17 @@ dictionary ToolExecuteCallbackOptions {
 callback ToolExecuteCallback = Promise<any> (object inputObject,
                                              ToolExecuteCallbackOptions options);
 
-dictionary ModelContextRegisterToolOptions {
-  sequence<USVString> exposedTo;
+dictionary ToolManagerRegisterToolOptions {
+  sequence<USVString> exposedTo = [];
   AbortSignal signal;
 };
 ```
 
-Every `Document` gets its own `ModelContext` object when it’s created, and the getter always returns that same object.[^ch05-2] Inside it, the browser keeps what the spec calls a *model context*: a *tool map* whose keys are tool names and whose values are *tool definitions*.[^ch05-4] When the document goes away, its tool map goes with it. Chapter 4 called tools *ephemeral and tab-bound*, and this is what that means at the API level: a tool belongs to one document, and a navigation to a new page starts with an empty map. You never have to clean up tools on `pagehide`.
+Every `Document` gets its own `ModelContext` object when it’s created, and the getter always returns that same object.[^ch05-2] In spec text the registering document also has a `ToolManager` on its `Window`. The two objects are two doors into the same per-document registry. The browser keeps a *tool map* whose keys are tool names and whose values are *tool definitions*.[^ch05-4] When the document goes away, its tool map goes with it. Chapter 4 called tools *ephemeral and tab-bound*, and this is what that means at the API level: a tool belongs to one document, and a navigation to a new page starts with an empty map. You never have to clean up tools on `pagehide`.
 
-`ModelContext` is also an `EventTarget`. It fires `toolchange` when the set of tools changes, `toolactivated` when a call begins and `toolcancel` when one is cancelled.[^ch05-2] Chapter 6 uses the first one, and the section on the lifecycle of a call uses the other two.
+Both objects are `EventTarget`s, and December split the events between them in spec text. `toolchange` stays on `document.modelContext` in both shapes. `toolactivated` and `toolcancel` fire on `document.modelContext` in Chrome 156 and later documentation, and on `window.toolManager` in current spec text.[^ch05-dec] Chapter 6 shows how to listen without caring which home a build uses.
+
+One consequence of the nested dictionary deserves a name now, because later chapters use it. A tool registered in the spec shape *without* `naturalLanguageProperties` is a generic tool. Other documents can discover and execute it, subject to the origin gates in Chapter 7, but it is not exposed to the browser agent. Supplying `naturalLanguageProperties` is what opts a tool into the model-facing world, and then `description`, `inputSchema` and `outputSchema` are all required inside it. `title` and `annotations` stay optional. In Chrome’s flat shape there is no generic form. Every registered tool is model-facing, `description` is required, and both schemas are optional, with `outputSchema` available from Chrome 159.[^ch05-dec]
 
 ### Why `document`, and why there is no `provideContext()`
 
@@ -128,22 +145,26 @@ The second decision was `navigator`. Issue #173 noted that a `Window` (and there
 | `provideContext({ tools })` | Removed, March 2026 | One `registerTool()` call per tool |
 | `clearContext()` | Removed, March 2026 | Abort the signal(s) you registered with |
 | `unregisterTool(name)` | Replaced by the signal (2026) | `registerTool(tool, { signal })`, then `abort()` |
-| `executeTool(tool, '{"a":1}')` (string input) | Deprecated in Chrome 155, already a `TypeError` in Chromium 156 | `executeTool(tool, { a: 1 })` |
+| `executeTool(tool, '{"a":1}')` (string input) | Deprecated in Chrome 155, already a `TypeError` in Chromium 156 | `executeTool(tool, { a: 1 })` in Chrome’s trial shape, `tool.execute({ a: 1 })` in spec text |
+| Flat `document.modelContext.registerTool({ name, description, … })` | Current in Chrome 159 and 160 trial builds | `window.toolManager.registerTool({ name, naturalLanguageProperties: { description, inputSchema, outputSchema, … }, execute })` in spec text, bridged by Listing 5.3 |
 
 Sources: the pull requests cited above, Chrome’s Imperative API guide for the string-input deprecation, and a probe of Chromium 156 on 2 November 2026.[^ch05-8][^ch05-3]
 
 ## ① Feature detection and secure contexts
 
-The first line of Listing 5.1 does more work than it seems.
+The first line of Listing 5.1 does more work than it seems, and December made it only half the test.
 
 ```js
-if ('modelContext' in document) { … }
+if ('modelContext' in document) { … }   // Chrome trial shape
+if ('toolManager' in window) { … }      // current spec shape
 ```
 
-Both the `modelContext` attribute and the `ModelContext` interface carry the Web IDL `[SecureContext]` extended attribute.[^ch05-2] In a context that isn’t secure, the attribute isn’t exposed at all, so the `in` test returns `false`, exactly as in a browser with no WebMCP support.[^ch05-9] A secure context, roughly speaking, is a document delivered over HTTPS (or from `http://localhost` and other origins the Secure Contexts specification treats as potentially trustworthy) whose ancestors are secure too.[^ch05-10] So one test covers three cases:
+Feature-detect the method you are about to call, on the object that would carry it. Do not sniff a Chrome version, and do not assume that the presence of one home proves the other is absent. A transition build can expose both, which is why Listing 5.3 prefers `window.toolManager.registerTool` when it exists and falls back to `document.modelContext.registerTool`. That preference is my advice for following the spec direction, not a rule from the spec. If a build exposes `toolManager` only behind a flag you did not set, the fallback is what runs.
+
+Both attributes and both interfaces carry the Web IDL `[SecureContext]` extended attribute.[^ch05-2][^ch05-dec] In a context that isn’t secure, the attribute isn’t exposed at all, so the `in` test returns `false`, exactly as in a browser with no WebMCP support.[^ch05-9] A secure context, roughly speaking, is a document delivered over HTTPS (or from `http://localhost` and other origins the Secure Contexts specification treats as potentially trustworthy) whose ancestors are secure too.[^ch05-10] So one test covers three cases:
 
 - the browser has no WebMCP implementation,
-- the browser has one, but it isn’t switched on for this page (in Chrome, neither the origin-trial token nor the local `chrome://flags/#enable-webmcp-testing` flag is active),[^ch05-11]
+- the browser has one, but it isn’t switched on for this page (in Chrome, neither the origin-trial token nor the local `chrome://flags/#enable-webmcp-testing` flag is active, and the experimental `WebMCPv2` flag does not by itself make `window.toolManager` a trial API),[^ch05-11][^ch05-dec]
 - the page isn’t a secure context, which in practice usually means a staging server on plain `http://`.
 
 The third case is the one that catches people out, because the symptom is identical to the first two. Service worker developers know this one very well: service workers have the same secure-context rule, and the same quiet failure on a plain-HTTP staging server. So when the tools don’t appear, check `window.isSecureContext` before you start suspecting the trial token.
@@ -153,62 +174,117 @@ The third case is the one that catches people out, because the symptom is identi
 Passing the feature test doesn’t guarantee that registration will succeed. The `registerTool()` algorithm checks two more things before it even looks at your tool.[^ch05-12]
 
 - *The document must be fully active.* A document that has been detached, or is sitting in the back/forward cache, gets a promise rejected with `InvalidStateError`.
-- *The document must be allowed to use the `tools` feature.* Access is gated by a Permissions Policy feature named `"tools"` whose default allowlist is `'self'`.[^ch05-13] Top-level pages and same-origin frames are allowed by default. A cross-origin iframe is not, unless its embedder delegates with `allow="tools"`.[^ch05-11] Without that delegation the frame still sees `document.modelContext`, but `registerTool()` rejects with `NotAllowedError`. Chapter 7 covers frames properly.
+- *The document must be allowed to use the `tools` feature.* Access is gated by a Permissions Policy feature named `"tools"` whose default allowlist is `'self'`. The proposed rename to `user-agent-tools` from the generic-calling explainer is not in current spec text. Do not use it in a header or an `allow` attribute.[^ch05-13][^ch05-dec] Top-level pages and same-origin frames are allowed by default. A cross-origin iframe is not, unless its embedder delegates with `allow="tools"`.[^ch05-11] Without that delegation the frame may still see the API objects, but `registerTool()` rejects with `NotAllowedError`. Chapter 7 covers frames properly.
 
 The practical rule: detect first, then *await and catch*. Listing 5.3 wraps that rule in a small helper that the rest of the chapter uses.
 
-**Listing 5.3** `fjord-table/agent-tools.js` (excerpt) — a defensive registration helper
+**Listing 5.3** `fjord-table/agent-tools.js` (excerpt) — a defensive dual-shape registration, execution and readiness helper
 
 ```js
 // agent-tools.js, loaded with <script type="module">
-export const webmcpAvailable = 'modelContext' in document;
+// Write tools in the flat shape Chrome's trial runs. This helper converts
+// to the spec shape when window.toolManager is present.
+export const webmcpAvailable =
+  'toolManager' in window || 'modelContext' in document;
 
 if (!webmcpAvailable && !window.isSecureContext) {
   console.info('WebMCP needs a secure context (HTTPS or localhost).');
 }
 
-// Registers one tool. Resolves to true if it was registered, false otherwise.
+// The one helper policy in this book. Write the tool flat. Feature-detect
+// window.toolManager first and regroup the agent-facing fields under
+// naturalLanguageProperties there. Fall back to Chrome's flat shape.
+// A tool for the agent must declare description, inputSchema and
+// outputSchema. The helper throws if one is missing. It never invents a
+// schema for you (Chapter 11). Register a generic tool, one the browser
+// agent must not see, directly without naturalLanguageProperties instead.
 export async function registerAgentTool(tool, options = {}) {
   if (!webmcpAvailable) return false;
+  const { name, title, description, inputSchema, outputSchema,
+          annotations, execute } = tool;
+  if (window.toolManager?.registerTool) {
+    if (!description || !inputSchema || !outputSchema) {
+      throw new TypeError(
+        `Tool "${name}" needs description, inputSchema and outputSchema ` +
+        'to be exposed to an agent in the toolManager shape');
+    }
+    try {
+      await window.toolManager.registerTool({
+        name,
+        naturalLanguageProperties: {
+          ...(title ? { title } : {}),
+          description, inputSchema, outputSchema,
+          ...(annotations ? { annotations } : {}),
+        },
+        execute,
+      }, options);
+      return true;
+    } catch (err) {
+      return registrationFailed(tool, options, err);
+    }
+  }
   try {
     await document.modelContext.registerTool(tool, options);
     return true;
   } catch (err) {
-    // The view closed (signal aborted) before registration finished: not an error.
-    if (options.signal?.aborted) return false;
-    // NotAllowedError   – the "tools" permissions policy blocks this frame
-    // InvalidStateError – duplicate or malformed name, empty description,
-    //                     or a document that is no longer fully active
-    // TypeError         – a required member is missing, or the schema
-    //                     can't be serialized to JSON
-    // SecurityError     – an exposedTo entry isn't a secure origin (Chapter 7)
-    console.warn(`WebMCP: "${tool.name}" was not registered`, err.name, err.message);
-    return false;
+    return registrationFailed(tool, options, err);
   }
+}
+
+// Resolves to false when registration fails for a platform reason. The
+// missing-field throw above is a programming error and is not caught here.
+function registrationFailed(tool, options, err) {
+  // The view closed (signal aborted) before registration finished: not an error.
+  if (options.signal?.aborted) return false;
+  // NotAllowedError   – the "tools" permissions policy blocks this frame
+  // InvalidStateError – duplicate or malformed name, empty description,
+  //                     or a document that is no longer fully active
+  // TypeError         – a required member is missing, or a schema or the
+  //                     input serializes to a non-object (arrays are accepted)
+  // SecurityError     – an exposedTo entry isn't a secure origin (Chapter 7)
+  console.warn(`WebMCP: "${tool.name}" was not registered`, err.name, err.message);
+  return false;
+}
+
+// Execution moved onto the tool in spec text. Chrome's trial shape keeps
+// executeTool() on document.modelContext. Both resolve to a JSON string.
+export function executeAgentTool(tool, input, options = {}) {
+  return typeof tool.execute === 'function'
+    ? tool.execute(input, options)
+    : document.modelContext.executeTool(tool, input, options);
+}
+
+// waitForToolsUntil() lives on toolManager in spec text and on
+// document.modelContext in Chrome 160. It returns undefined and can throw.
+export function waitForToolsUntil(promise) {
+  const home = window.toolManager?.registerTool
+    ? window.toolManager
+    : document.modelContext;
+  home?.waitForToolsUntil?.(promise);
 }
 ```
 
-Two small notes on the listing. It’s a module, so it can use top-level `await` (in a classic script, put the registration inside an `async` function). And it treats WebMCP as optional. If registration fails, Fjord Table loses its agent tools, not its booking flow. That’s the progressive-enhancement stance from Chapter 4, written as code.
+Three notes on the listing. It’s a module, so it can use top-level `await` (in a classic script, put the registration inside an `async` function). It treats WebMCP as optional. If registration fails, Fjord Table loses its agent tools, not its booking flow. That’s the progressive-enhancement stance from Chapter 4, written as code. And the conversion has one deliberate judgement in it. This helper is only for tools the agent should see, so it always sends `naturalLanguageProperties` in the spec shape and throws if `description`, `inputSchema` or `outputSchema` is missing. It does not synthesize a permissive schema, because a schema nobody designed hides the missing output contract Chapter 11 asks you to write. A generic tool, one other documents may call but the browser agent must not see, is registered directly without `naturalLanguageProperties`. It does not go through this helper, so a forgotten description fails loudly instead of silently registering a tool the agent cannot see.
 
 ## ② The shape of `registerTool()`
 
-`registerTool()` takes two arguments, and the split between them is deliberate. The first, a `ModelContextTool` dictionary, *is* the tool: what agents will read and what runs when they call it. The second, `ModelContextRegisterToolOptions`, is about the *registration*: who can see the tool (`exposedTo`, Chapter 7) and how long it lives (`signal`, below).[^ch05-14]
+`registerTool()` takes two arguments in both shapes, and the split between them is deliberate. The first dictionary *is* the tool: what agents will read and what runs when they call it. The second is about the *registration*: who can see the tool (`exposedTo`, Chapter 7) and how long it lives (`signal`, below). The options dictionary was renamed from `ModelContextRegisterToolOptions` to `ToolManagerRegisterToolOptions` in spec text, and on 4 December 2026 its `exposedTo` member gained an explicit default of `[]` (pull request #404). Omitting it means same-origin documents only, which is what working code already relied on.[^ch05-14][^ch05-dec]
 
-**Table 5.2 — The members of `ModelContextTool`**
+**Table 5.2 — The members you write, and where each shape puts them**
 
-| Member | IDL type | Required | What the browser does with it |
-|---|---|---|---|
-| `name` | `DOMString` | Yes | Validates it (1–128 characters from `A–Z a–z 0–9 _ - .`), rejects duplicates, uses it as the key in the tool map |
-| `title` | `USVString` | No | Stores it for display in browser UI. In-page agents see `""` when it’s absent |
-| `description` | `DOMString` | Yes | Rejects the empty string, otherwise passes it to agents unchanged |
-| `inputSchema` | `object` | No | Serializes it to a JSON string at registration time |
-| `outputSchema` | `object` | No | Serializes it to a JSON string at registration; describes the expected result |
-| `execute` | `ToolExecuteCallback` | Yes | Calls it with a parsed input object and `{ signal }` |
-| `annotations` | `ToolAnnotations` | No | Copies four boolean hints (Chapter 6) |
+| Member | IDL type | Chrome flat shape | Spec shape | What the browser does with it |
+|---|---|---|---|---|
+| `name` | `DOMString` | Required, top level | Required, top level | Validates it (1–128 characters from `A–Z a–z 0–9 _ - .`), rejects duplicates, uses it as the key in the tool map |
+| `title` | `USVString` | Optional, top level | Optional, in `naturalLanguageProperties` | Stores it for display in browser UI. In-page agents see `""` when it’s absent |
+| `description` | `DOMString` | Required, top level | Required in `naturalLanguageProperties`, which is itself optional | Rejects the empty string when present, otherwise passes it to agents unchanged |
+| `inputSchema` | `object` | Optional, top level | Required in `naturalLanguageProperties` | Serializes it to a JSON string at registration time |
+| `outputSchema` | `object` | Optional from Chrome 159, top level | Required in `naturalLanguageProperties` | Serializes it to a JSON string at registration; describes the expected result |
+| `execute` | `ToolExecuteCallback` | Required, top level | Required, top level | Calls it with a parsed input object and `{ signal }` |
+| `annotations` | `ToolAnnotations` | Optional, top level | Optional, in `naturalLanguageProperties` | Copies four boolean hints (Chapter 6) |
 
-Sources: the specification’s ModelContextTool dictionary, its tool definition concept and the registerTool() steps.[^ch05-14][^ch05-4][^ch05-12]
+Sources: current spec text for `ToolManagerTool` and `NaturalLanguageProperties`, Chrome’s imperative API documentation for the flat shape, and the registration steps.[^ch05-14][^ch05-4][^ch05-12][^ch05-dec]
 
-Because `ModelContextTool` is a Web IDL dictionary, two general rules of Web IDL apply before any WebMCP-specific check runs.[^ch05-9] First, a missing required member, or an `execute` that isn’t callable, fails argument conversion with a `TypeError`. And because `registerTool()` returns a promise, that error arrives as a rejected promise, not as a synchronous throw. Second, members the dictionary doesn’t define are ignored without complaint. If you write `inputschema` (lower-case “s”), the browser ignores that unknown member without complaint. `outputSchema` is now a defined, optional member alongside `inputSchema`; both schemas are serialized at registration and exposed to agents. A typed setup (see the TypeScript section later in this chapter) catches this at compile time.
+Because the tool is a Web IDL dictionary in both shapes, two general rules of Web IDL apply before any WebMCP-specific check runs.[^ch05-9] First, a missing required member, or an `execute` that isn’t callable, fails argument conversion with a `TypeError`. In the spec shape that includes a `naturalLanguageProperties` dictionary that is present but missing `description`, `inputSchema` or `outputSchema`. And because `registerTool()` returns a promise, that error arrives as a rejected promise, not as a synchronous throw. Second, members the dictionary doesn’t define are ignored without complaint. If you write `inputschema` (lower-case “s”) in the flat shape, the browser ignores that unknown member. In the spec shape, flat fields other than `name` and `execute` are unknown members at the top level, so a flat dictionary handed straight to `window.toolManager.registerTool()` would register a generic tool with no description at all. That silent failure is the strongest argument for the helper. A typed setup (see the TypeScript section later in this chapter) catches misspellings at compile time, for the shape its types describe.
 
 ![Figure 5.2 — Anatomy of a tool record: what you pass to registerTool(), what the browser stores, and what an in-page agent gets back from getTools().](images/figure-5-2.png)
 
@@ -244,7 +320,7 @@ The rules say what the browser will accept. Chrome’s guidance covers what agen
 
 ### The description
 
-`description` is required, and the only check on it is that it can’t be empty.[^ch05-12] This is the text a model reads when it decides whether to call your tool, which makes it the most important prose in your whole integration. Chrome’s best-practices guide (full disclosure: I’m one of its co-authors) asks for a description that says what the tool does and when to use it, and for positive statements of capability instead of prohibitions: “This tool can create a calendar event, scheduled for a specific date and time” rather than “Don’t use this tool for weather.” It also asks you to explain your choices where the reason helps the agent.[^ch05-1]
+`description` is required for every model-facing tool, flat in Chrome and inside `naturalLanguageProperties` in spec text, and the only check on it is that it can’t be empty. A generic spec-shape tool has no description, because no model reads it.[^ch05-12][^ch05-dec] This is the text a model reads when it decides whether to call your tool, which makes it the most important prose in your whole integration. Chrome’s best-practices guide (full disclosure: I’m one of its co-authors) asks for a description that says what the tool does and when to use it, and for positive statements of capability instead of prohibitions: “This tool can create a calendar event, scheduled for a specific date and time” rather than “Don’t use this tool for weather.” It also asks you to explain your choices where the reason helps the agent.[^ch05-1]
 
 Listing 5.1’s description follows a pattern worth copying. It names the action (“Find open tables…”), the inputs in plain words (“for a date, time and party size”), the output (“Returns up to five nearby time slots”) and one boundary stated as a fact (“Does not make a booking”). That final sentence matters because Fjord Table is about to get a second tool that *does* make bookings, and the agent needs to know which is which.
 
@@ -265,15 +341,17 @@ Source: Chrome for Developers, “WebMCP tool security”, which notes that the 
 
 ### What the browser does with it
 
-`inputSchema` is an optional `object` that the spec describes as “a JSON Schema object describing the expected input parameters for the tool.”[^ch05-14] What the registration algorithm actually does with it is narrower than that description suggests. If you provide a schema, the browser serializes it to a JSON string, using the same operation as `JSON.stringify()`, and stores the string.[^ch05-12][^ch05-24] If serialization throws (a circular reference, say), the promise rejects with that exception. If it produces nothing (an object whose `toJSON()` returns `undefined`), the promise rejects with a `TypeError`.[^ch05-12]
+`inputSchema` is an `object` that the spec describes as “a JSON Schema object describing the expected input parameters for the tool.” It is optional in Chrome’s flat shape and required inside `naturalLanguageProperties` in spec text.[^ch05-14][^ch05-dec] What the registration algorithm actually does with it is narrower than that description suggests. The browser serializes it to a JSON string, using the same operation as `JSON.stringify()`, and stores the string.[^ch05-12][^ch05-24] If serialization throws (a circular reference, say), the promise rejects with that exception. If it produces nothing (an object whose `toJSON()` returns `undefined`), the promise rejects with a `TypeError`. Since 8 December 2026 (pull request #410) the same `TypeError` covers a schema, or an execution input, that serializes to a non-object such as `1`. Arrays are still accepted, because the check is object-or-array. Ordinary plain-object schemas and inputs are unaffected.[^ch05-12][^ch05-dec]
 
-That’s all the checking there is. The draft doesn’t check that the object is valid JSON Schema, and it doesn’t check calls against it. When an agent calls your tool, the browser parses the arguments, confirms that they form a JavaScript object and passes them to `execute`. A malformed argument string or a non-object fails with the platform error `DataError`, but an object that violates your schema reaches your code unchanged.[^ch05-25] Missing required fields, a `partySize` of 40, a date written as “next Friday” — all of them get through.
+That’s all the checking there is. The draft doesn’t check that the object is valid JSON Schema, and it doesn’t check calls against it. When an agent calls your tool, the browser parses the arguments, confirms that they form a JavaScript object and passes them to `execute`. A malformed argument string or a non-object fails before your code runs. Current spec text rejects a non-object serialization with `TypeError` up front, where the October draft used the platform error `DataError` for invalid input. An object that violates your schema still reaches your code unchanged.[^ch05-25][^ch05-dec] Missing required fields, a `partySize` of 40, a date written as “next Friday” — all of them get through.
 
 Two more consequences follow from the stringification. The schema is a snapshot, so changing it later requires re-registration (see ⑥). And only JSON survives: a `RegExp` in a `pattern` keyword, a function or a `Map` won’t come through the way you wrote it. Write schemas as plain JSON literals.
 
-> **Still in flux:** Is the schema optional, and who validates it? The draft makes `inputSchema` optional.[^ch05-14] Chrome’s Imperative API guide says that tool registration “requires a name, description, and input schema.”[^ch05-8] Chromium 156 doesn’t enforce that: it registers a tool with no `inputSchema`, and `getTools()` then lists the tool with no `inputSchema` member at all.[^ch05-3] The 23 November 2026 draft returns `null` instead of omitting the member (Appendix E). Other agents may not be so forgiving, so include a schema in every tool, even if it’s only `{ type: 'object', properties: {} }`.
+> **Still in flux:** Is the schema optional, and who validates it? December answered the first half for model-facing tools. In spec text `inputSchema` and `outputSchema` are required inside `naturalLanguageProperties`. In Chrome’s flat shape both stay optional, `outputSchema` from Chrome 159, and Chrome’s Imperative API guide says that tool registration “requires a name, description, and input schema.”[^ch05-8][^ch05-dec] Chromium 156 didn’t enforce that: it registered a tool with no `inputSchema`, and `getTools()` then listed the tool with no `inputSchema` member at all (*observed*, October and November 2026).[^ch05-3] The 23 November 2026 draft returns `null` instead of omitting the member (Appendix E), and a generic spec-shape tool returns `null` schemas and an empty description because it never declared them. Include both schemas in every model-facing tool, even if the input schema is only `{ type: 'object', properties: {} }`.
 >
 > The question is open in the group too, and it got livelier in October 2026. In issue #92, “Who owns the validation layer?”, François Beaufort, a co-author of Chrome’s WebMCP documentation, argued on 14 October for keeping both `inputSchema` and a future `outputSchema` optional, with defaults defined by the spec. On 16 October Samuel Dallstream, who joined the spec editors four days later, argued for making both required. And on 30 October Johann Hofmann wrote: “Full support from security for requiring and validating these schemas in the spec.”[^ch05-26][^ch05-27]
+>
+> Required is not the same as validated. Nothing in the December changes makes the browser check a call against `inputSchema`, or a result against `outputSchema`. Issue #92 still owns that question, and the harness still owns the check.
 >
 > Validation has a history of its own. The same issue led to a working group resolution on 5 March 2026 that the browser should be responsible for schema validation and that the spec should codify a subset of JSON Schema. A pull request implementing that (#289) was closed unmerged on 1 October.[^ch05-26] As of the 27 October draft, validating input is your job, and Chromium 156 confirms it: called with `{ partySize: 'forty', extra: true }` against a schema that requires an integer, or with `{}` against a schema with a `required` list, it passed the arguments to `execute` exactly as given.[^ch05-3]
 >
@@ -392,11 +470,11 @@ Chrome’s tool-building guide, which I co-wrote, got one more rule about this i
 The callback type in Listing 5.2 is short: `Promise<any> (object inputObject, ToolExecuteCallbackOptions options)`. The algorithm that calls it explains what each part means.[^ch05-25]
 
 1. The browser receives the agent’s arguments as a JSON string and parses it. If parsing fails, or the result isn’t an object, the call fails with the platform error *invalid input*, and your callback never runs.
-2. It fires `toolactivated` at your `ModelContext`, with the tool’s name. (Chromium 156 fires it just after `execute` has started. Chapter 6 shows the order.)
+2. It fires `toolactivated` with the tool’s name, at your `ModelContext` in Chrome’s trial shape and at your `ToolManager` in current spec text. (Chromium 156 fires it just after `execute` has started. Chapter 6 shows the order, and a spec change on 9 November 2026 moved the firing to after invoking `execute`.)
 3. It creates a fresh `AbortController` for this one call.
 4. It calls `execute(inputObject, { signal })`.
 
-So `inputObject` is always a *new* plain object built from JSON. It’s never the caller’s object, and it can only contain JSON types: strings, numbers, booleans, `null`, arrays and objects. A date arrives as whatever string the agent wrote. When an in-page agent calls `executeTool()` without arguments, the tool receives an empty object, not `undefined`. That rule was added by pull request #324 in September 2026.[^ch05-31][^ch05-32] Destructuring in the parameter list, as both Fjord Table tools do, is therefore safe.
+So `inputObject` is always a *new* plain object built from JSON. It’s never the caller’s object, and it can only contain JSON types: strings, numbers, booleans, `null`, arrays and objects. A date arrives as whatever string the agent wrote. When an in-page agent calls `executeTool()` or `tool.execute()` without arguments, the tool receives an empty object, not `undefined`. That rule was added by pull request #324 in September 2026.[^ch05-31][^ch05-32] Destructuring in the parameter list, as both Fjord Table tools do, is therefore safe.
 
 The `signal` in the second argument belongs to this call. It aborts if the call is cancelled, for example when the user stops the agent or the in-page caller aborts its own signal. Passing it on to `fetch()` and other cancellable work, as Listing 5.1 does, costs nothing and saves wasted work.[^ch05-8] Chapter 6 covers cancellation in full.
 
@@ -408,9 +486,9 @@ When should a tool report success? Chrome’s best-practices guide answers it in
 
 ### What happens to your return value
 
-When your promise fulfils with a value `v`, the browser serializes `v` with the Infra standard’s *serialize a JavaScript value to a JSON string* operation, which is a call to `JSON.stringify()` that throws if the result is `undefined`.[^ch05-25][^ch05-24] That string is the result. An in-page agent receives it as the resolved value of `executeTool()`, which is why the IDL declares `Promise<DOMString>`.[^ch05-31] A browser agent receives it through whatever channel the browser uses. The spec deliberately doesn’t prescribe the format its model sees: browsers may expose tools “via Model Context Protocol, other proprietary ‘function calling’ methods, or any other way.”[^ch05-33]
+When your promise fulfils with a value `v`, the browser serializes `v` with the Infra standard’s *serialize a JavaScript value to a JSON string* operation, which is a call to `JSON.stringify()` that throws if the result is `undefined`.[^ch05-25][^ch05-24] That string is the result. An in-page agent receives it as the resolved value of `executeTool()` in Chrome’s trial shape and of `tool.execute()` in spec text, which is why both declare `Promise<DOMString>`. Pull request #420 calls the December move a pure move, with the string result unchanged. Chromium change text quoted there says a follow-up would resolve `tool.execute()` with the JavaScript value instead, behind the `WebMCPv2` flag. That follow-up is intent, not current spec text, and I have not verified it in a build.[^ch05-31][^ch05-dec] One December edge case is already in spec text. If serializing the result runs script that makes the tool’s document inactive, the result is dropped (pull request #429, 22 December 2026). A `toJSON()` with side effects on navigation is exactly the kind of cleverness that rule exists for. Return plain data. A browser agent receives it through whatever channel the browser uses. The spec deliberately doesn’t prescribe the format its model sees: browsers may expose tools “via Model Context Protocol, other proprietary ‘function calling’ methods, or any other way.”[^ch05-33]
 
-`outputSchema` describes the expected result; it does not by itself guarantee runtime validation. Until issue #92 settles who owns output validation and how a mismatch should be reported, the harness must do the check before the result reaches the model. If validation fails, give the model a useful error without echoing the untrusted payload. When there is no schema, preserve the tool’s ordinary result, including plain text.[^ch05-output-validation][^ch05-output-extension]
+`outputSchema` describes the expected result; it does not by itself guarantee runtime validation. It is optional and flat in Chrome 159, and required inside `naturalLanguageProperties` in spec text. Until issue #92 settles who owns output validation and how a mismatch should be reported, the harness must do the check before the result reaches the model. If validation fails, give the model a useful error without echoing the untrusted payload. When there is no schema, which in the spec shape means a generic tool, preserve the tool’s ordinary result, including plain text.[^ch05-output-validation][^ch05-output-extension][^ch05-dec]
 
 Because the serializer is `JSON.stringify()`, its edge cases are WebMCP’s edge cases.
 
@@ -436,7 +514,7 @@ Two rows deserve emphasis.
 
 *Throwing tells the agent almost nothing.* When your callback rejects, the caller gets a `DOMException` named `OperationError` (in Chromium 156, `UnknownError`, see the callout below), and that’s all. The spec passes only the name of the failure across, “rather than any internal JavaScript exception object or message,” so that implementation details and stack traces don’t leak across origins.[^ch05-31] Your carefully worded error message never reaches the agent, and an agent that can’t see why a call failed can’t fix it. That’s why Listing 5.4 *returns* its failures. Chrome’s tool-building guide gives the same advice: a response to a bad call “should act as a guide rather than a dead end”, with messages such as “Invalid date format. Provide the date in YYYY-MM-DD format.”[^ch05-30] Keep `throw` for real bugs. Anything the agent can recover from should be a return value.
 
-The platform-defined failures, which you don’t control, form a short list in the spec: *tool not found* (`NotFoundError`), *invalid input* (`DataError`), *tool rejected* and *unserializable result* (both `OperationError`), and *target document unloaded* (`AbortError`). The draft has used these specific names since 8 October 2026, when pull request #339 replaced a single `UnknownError` with them.[^ch05-35] Everything else is yours to report in the result itself.[^ch05-4] Chapter 6 covers how agents and in-page callers handle these errors.
+The platform-defined failures, which you don’t control, form a short list in the spec: *tool not found* (`NotFoundError`), *invalid input* (`DataError` in the October draft, with a `TypeError` up front since 8 December 2026 for input that serializes to a non-object), *tool rejected* and *unserializable result* (both `OperationError`), and *target document unloaded* (`AbortError`). The draft has used these specific names since 8 October 2026, when pull request #339 replaced a single `UnknownError` with them.[^ch05-35] Everything else is yours to report in the result itself.[^ch05-4] Chapter 6 covers how agents and in-page callers handle these errors.
 
 ### Strings, objects or MCP content?
 
@@ -446,15 +524,15 @@ My advice for now: return a small, flat object with a `status` field and short, 
 
 > **Still in flux:** Results are the part of the API that moves most.
 >
-> *Output schemas.* Pull request #254 merged on 2 November 2026. It adds the optional `outputSchema` member to `ModelContextTool` and, since pull request #348, to `Tool`. `getTools()` exposes the declared JSON Schema to in-page agents, or `null` when the tool was registered without one.[^ch05-output-schema] The task’s supplied Chrome build, `159.0.8140.0`, supports the member. This book’s browser observations and demo tests use Chromium 156, where the probe still found that `getTools()` drops it.[^ch05-3]
+> *Output schemas.* Pull request #254 merged on 2 November 2026 and added `outputSchema`. Chrome 159 stable, from 8 December 2026, accepts it as an optional flat member. Spec text then made it required inside `naturalLanguageProperties` on 14 December. `getTools()` exposes the declared JSON Schema to in-page agents, or `null` when the tool was registered without one, which for a generic tool is always.[^ch05-output-schema][^ch05-dec] This book’s browser observations and demo tests use Chromium 156, where the probe found that `getTools()` drops it (*observed*, October and November 2026).[^ch05-3]
 >
-> The spec says a result is expected to match its `outputSchema`, but it does not yet require native `executeTool()` to reject a mismatch. Issue #92 remains open. For now, an agent harness should validate each parsed result before returning it to a model, and pass a clear validation error instead of a malformed result. Keep raw invalid data out of the transcript and error text. A tool without an `outputSchema` remains valid; text-returning tools can leave it out.[^ch05-output-validation][^ch05-output-extension]
+> The spec says a result is expected to match its `outputSchema`, but it does not yet require `executeTool()` or `tool.execute()` to reject a mismatch. Issue #92 remains open. For now, an agent harness should validate each parsed result before returning it to a model, and pass a clear validation error instead of a malformed result. Keep raw invalid data out of the transcript and error text. A flat Chrome tool without an `outputSchema` remains valid, and a text-returning tool can leave it out there. The helper in Listing 5.3 throws in the spec shape if the tool declares no `outputSchema`, so declare a real one before you register.[^ch05-output-validation][^ch05-output-extension]
 >
 > *No continuation tokens.* A tool call is one document and one promise, so a tool can’t hand the agent a second page of results or finish its work after a navigation. On 2 October 2026 the editors merged an explainer for *tool continuations*, which proposes a `ModelContextToolInvocation` object passed to `execute` through its options.[^ch05-39] It’s a proposal only: the draft’s `ToolExecuteCallbackOptions` still has just `signal`, and in Chromium 156 the options object `execute` receives has only `signal` too.[^ch05-14][^ch05-3] For now, keep each result small and let the agent ask again with narrower input, the way `search_availability` takes one date and returns at most five slots.
 >
 > *Errors are spec lag.* Since 8 October 2026 the draft names each platform failure (`NotFoundError`, `DataError`, `OperationError`, `AbortError`). Before that it used `UnknownError` for all of them.[^ch05-35] Chromium 156 still follows the old text: a thrown error, an unserializable result and a call to an unregistered tool all reject with `UnknownError`, while a call the caller aborts rejects with `AbortError`.[^ch05-3] That’s the browser lagging the spec, not a bug in your page. Code that catches these should check for both names until Chrome catches up, or better, not depend on the name at all.
 >
-> *Null after navigation.* The draft types `executeTool()` as `Promise<DOMString>` and reports a call interrupted by its document unloading as `AbortError`.[^ch05-31][^ch05-4] Chrome’s guide says that `executeTool()` returns “the result of the tool execution, or null when a navigation is triggered,” and the discussion on pull request #336 confirmed that Blink’s IDL is `Promise<DOMString?>`, because the declarative API returns `null` on cross-document navigation.[^ch05-8][^ch05-40] The editors closed that pull request on 7 October, saying the spec can revisit it when the declarative API is specified again. If you write an in-page agent, handle `null`.
+> *Null after navigation.* The draft types `executeTool()` and now `tool.execute()` as `Promise<DOMString>` and reports a call interrupted by its document unloading as `AbortError`.[^ch05-31][^ch05-4] Chrome’s guide says that `executeTool()` returns “the result of the tool execution, or null when a navigation is triggered,” and the discussion on pull request #336 confirmed that Blink’s IDL is `Promise<DOMString?>`, because the declarative API returns `null` on cross-document navigation.[^ch05-8][^ch05-40] The editors closed that pull request on 7 October, saying the spec can revisit it when the declarative API is specified again. If you write an in-page agent, handle `null`.
 >
 > *Plain strings.* Chrome’s guide shows `executeTool()` resolving to `'Added to-do: Buy milk'` for a tool that returned that string.[^ch05-8] By the draft’s algorithm, the caller should receive the JSON-encoded string, with the quotes. Chromium 156 does what the guide shows: it returns the string as is, without quotes, so `JSON.parse()` on it throws. It also turns `undefined` and `NaN` into the strings `undefined` and `NaN` (Table 5.5).[^ch05-3] Which side is right? On 26 October 2026 François Beaufort, a co-author of Chrome’s WebMCP documentation, answered that in issue #361 without hesitation: “The WPT assertions are wrong, and so is Chrome.” A tool that returns `"hi"` should resolve to `'"hi"'`, which keeps every result parseable. He has also started a Chromium change to match.[^ch05-34] Objects avoid the ambiguity in every version.
 
@@ -466,16 +544,16 @@ My advice for now: return a small, flat object with a `status` field and short, 
 
 | Rejection | Cause |
 |---|---|
-| `TypeError` | A required member (`name`, `description`, `execute`) is missing, or `execute` isn’t callable (Web IDL conversion), or the schema serializes to nothing |
+| `TypeError` | A required member is missing (`name` and `execute` always, `description` in the flat shape, `description`, `inputSchema` and `outputSchema` inside a present `naturalLanguageProperties`), or `execute` isn’t callable (Web IDL conversion), or a schema serializes to nothing or to a non-object (arrays accepted, pull request #410) |
 | The serializer’s own exception | The schema can’t be serialized, e.g. it contains a circular reference |
-| `InvalidStateError` | The document isn’t fully active, the name is a duplicate, the name is empty, too long or has a disallowed character, or the description is empty |
+| `InvalidStateError` | The document isn’t fully active, the name is a duplicate, the name is empty, too long or has a disallowed character, or a present description is empty. Name and duplicate checks run even for a generic tool with no `naturalLanguageProperties`. Description and schema checks run only when that dictionary is present |
 | `NotAllowedError` | The document isn’t allowed to use the `tools` permissions policy feature |
 | `SecurityError` | An `exposedTo` entry doesn’t parse or isn’t a potentially trustworthy origin (Chapter 7) |
 | The signal’s abort reason | `options.signal` was already aborted, or was aborted before the promise settled |
 
 Sources: the specification’s registerTool() steps, and Web IDL.[^ch05-12][^ch05-9]
 
-Resolving to `undefined` was a deliberate choice, and it’s being questioned. Issue #234 asks for `registerTool()` to resolve to the registered tool, so that it can be passed straight to `executeTool()`. The editors replied that `getTools()` and the `toolchange` event already cover the use cases offered so far, and the issue is still open.[^ch05-16] Pull request #348 has since made the value `getTools()` returns a `Tool` you pass back to `executeTool()` (Chapter 7). It does not change what `registerTool()` itself resolves to.[^ch05-42]
+Resolving to `undefined` was a deliberate choice, and it’s being questioned. Issue #234 asks for `registerTool()` to resolve to the registered tool. The editors replied that `getTools()` and the `toolchange` event already cover the use cases offered so far, and the issue is still open.[^ch05-16] Pull request #348 made the value `getTools()` returns a `Tool`, and December gave that object its own `execute()` method in spec text (Chapter 7). Neither change alters what `registerTool()` itself resolves to.[^ch05-42][^ch05-dec]
 
 ## ⑥ Unregistering with `AbortSignal`
 
@@ -485,7 +563,7 @@ There is no `unregisterTool()`. To make a tool removable, pass an `AbortSignal` 
 
 ```js
 const agentTools = new AbortController();
-await document.modelContext.registerTool(tool, { signal: agentTools.signal });
+await registerAgentTool(tool, { signal: agentTools.signal });   // Listing 5.3
 // …
 agentTools.abort();   // the tool is gone
 ```
@@ -545,7 +623,7 @@ A proposal for dynamic tool definitions, with lazily resolved schemas and an `up
 
 ## Types for the Imperative API
 
-Chrome’s guide recommends the `webmcp-types` npm package for TypeScript users.[^ch05-8] It’s published from the `webmachinelearning` GitHub organization (version 0.1.10, still the latest on 2 November 2026), needs TypeScript 5.0 or newer, and extends the standard DOM typings with `document.modelContext` and the dictionaries from Listing 5.2.[^ch05-47] It does two useful things. It types `document.modelContext` as *optional* (“May be undefined if the browser doesn’t support WebMCP”), which forces the feature check from ① into your code. And it overloads `registerTool()` so that the type of `execute`’s input is *inferred from your schema*.
+Chrome’s guide recommends the `webmcp-types` npm package for TypeScript users.[^ch05-8] It’s published from the `webmachinelearning` GitHub organization (version 0.1.10, still the latest on 2 November 2026), needs TypeScript 5.0 or newer, and extends the standard DOM typings with `document.modelContext` and the flat dictionaries this chapter writes.[^ch05-47] Those types describe the Chrome trial shape as checked in November. I have not verified a December release that types `window.toolManager` or `naturalLanguageProperties`. The December typechecks in the demos repository ran on 23 December 2026 against version 0.1.10, with a local augmentation in the React demo for the flat `outputSchema` the package predates, and passed. That proves nothing about `toolManager` types, so keep the conversion inside Listing 5.3, where one cast or one untyped boundary can carry the difference, instead of spreading spec-shape objects through typed code. It does two useful things. It types `document.modelContext` as *optional* (“May be undefined if the browser doesn’t support WebMCP”), which forces the feature check from ① into your code. And it overloads `registerTool()` so that the type of `execute`’s input is *inferred from your schema*.
 
 **Listing 5.6** `fjord-table/typed/agent-tools.ts` (excerpt) — `search_availability` in TypeScript with webmcp-types
 
@@ -579,13 +657,13 @@ await document.modelContext?.registerTool({
 });
 ```
 
-The inference depends on the schema keeping its literal types: write it inline, or mark a separate constant `as const`, as here. A property listed in `required` becomes a required field and the rest become optional, so the compiler makes you handle a missing `time`. (This listing type-checks with TypeScript 5.9 and webmcp-types 0.1.10, using stub declarations for Fjord Table’s own objects. I re-ran the check on 2 November 2026.) The types also catch the silent-drop problem from ②: a misspelled member such as `inputschema` is a compile error in an object literal. But the types describe *your* side of the boundary only. At run time the agent can still send anything, so `checkBookingInput()` stays.
+Listing 5.6 is flat-shape code, as the types describe. It registers directly for brevity. Production code should pass the same object to `registerAgentTool()` from Listing 5.3. The inference depends on the schema keeping its literal types: write it inline, or mark a separate constant `as const`, as here. A property listed in `required` becomes a required field and the rest become optional, so the compiler makes you handle a missing `time`. (This listing type-checks with TypeScript 5.9 and webmcp-types 0.1.10, using stub declarations for Fjord Table’s own objects. I re-ran the check on 2 November 2026.) The types also catch the silent-drop problem from ②: a misspelled member such as `inputschema` is a compile error in an object literal. But the types describe *your* side of the boundary only. At run time the agent can still send anything, so `checkBookingInput()` stays.
 
 ## Waiting while tools are still registering
 
 `registerTool()` returns a promise. A view that registers several tools, or that fetches a configuration before it registers any, is not finished when the function that started the work returns. A browser agent can take an observation in that gap and see a partial catalog. Issue #328 describes the race for the first load and for a route change. Pull request #373, merged 24 November 2026, adds `waitForToolsUntil()` for that race. It does not close the issue.[^ch05-49]
 
-The signature in the 24 November draft is `undefined waitForToolsUntil(Promise<any> promise)`. Listing 5.2 includes that line. The method returns `undefined`. Awaiting it does not wait for your tools. It records the promise you pass. You can call it more than once, and each call adds one promise. The document’s tools are ready when every recorded promise has settled. Fulfilment and rejection both count. The draft also arms an implementation-defined timer on each call. When that timer fires, the promise is removed from the pending set even if it has not settled, so a promise that never settles cannot keep the document not-ready forever.[^ch05-49]
+The signature is `undefined waitForToolsUntil(Promise<any> promise)` in both shapes. Only the home differs. Chrome 160 documents it on `document.modelContext`. Current spec text puts it on `window.toolManager`, where it moved with registration on 14 December 2026. Listing 5.2 shows the spec home, and the `waitForToolsUntil()` helper in Listing 5.3 picks the home a build actually has.[^ch05-dec] The method returns `undefined`. Awaiting it does not wait for your tools. It records the promise you pass. You can call it more than once, and each call adds one promise. The document’s tools are ready when every recorded promise has settled. Fulfilment and rejection both count. The draft also arms an implementation-defined timer on each call. When that timer fires, the promise is removed from the pending set even if it has not settled, so a promise that never settles cannot keep the document not-ready forever.[^ch05-49]
 
 Pass the promise while it is still pending. In the Chromium tree at commit `dc7d570dff77eca05dae42b1fa6e3b816205a94f` (25 November 2026, canary 160.0.8185.0), a promise that has already settled is ignored. The specification would append it and then remove it. A call made after the work has finished does not cover that work.[^ch05-50]
 
@@ -597,21 +675,23 @@ Chrome’s 10 seconds are not that specification timer. At the same Chromium com
 
 The same revision reports a frame as loading until `DOMContentLoaded`, and as waiting while a `waitForToolsUntil()` promise is outstanding. The commit message says an observation that waits on script tools waits at least until `DOMContentLoaded`. That is `GetScriptToolsReadyState` in Chromium. It is not the specification’s initial value of `true`.[^ch05-50]
 
-On a page that already has `document.modelContext`, call the method only if the build has it:
+Call it through the helper, which feature-detects both homes:
 
 ```js
-document.modelContext.waitForToolsUntil?.(toolsUpdated);
+waitForToolsUntil(toolsUpdated);   // Listing 5.3
 ```
 
-Before Chrome 160.0.8185.0 that optional call does nothing when `ModelContext` exists and the method does not. When the method is present it can still throw. Listing 5.7 catches `InvalidStateError` and `NotAllowedError`. If `modelContext` itself may be missing, stay behind the check in Listing 5.3 and do not evaluate `document.modelContext` here.
+Before Chrome 160.0.8185.0 the Chrome home has no such method, and the optional call inside the helper does nothing. When the method is present it can still throw. Listing 5.7 catches `InvalidStateError` and `NotAllowedError` around the helper for exactly that reason.
 
 `Promise.all()` rejects as soon as one `registerTool()` rejects. Rejection is settlement. If that combined promise is the only one you passed, the document becomes ready while the other registrations are still pending. `Promise.allSettled()` waits until every one of them has finished. A retry, or the abort that rolls a partial batch back, has to happen inside the promise you pass. Work that starts after that promise has settled is not covered.
 
-Listing 5.7 puts the rollback inside the promise. It was not run in Chromium 156, and it was not run on Chrome 160.
+Listing 5.7 puts the rollback inside the promise and registers through the dual-shape helper, so a `false` result counts as a failure alongside a rejection. It ran on 23 December 2026 in this chapter's demo suite on Chromium 156, where a `false` result rolled the batch back as printed. It was not run on Chrome 160. The helper's spec-shape regrouping was exercised against a `toolManager` mock that day, not in any Chrome build.
 
 **Listing 5.7** `chapters/05-registering-tools/wait-for-tools.js` — hold agents until every registration has settled, including the rollback
 
 ```js
+import { registerAgentTool, waitForToolsUntil } from './agent-tools.js';
+
 // Pass a promise that is still pending. Promise.all() would reject on the
 // first failure and end the wait while other registerTool() calls are running.
 export function registerToolsWhenReady(tools, signal) {
@@ -619,16 +699,16 @@ export function registerToolsWhenReady(tools, signal) {
   const batchSignal = signal ? AbortSignal.any([signal, batch.signal]) : batch.signal;
   const toolsUpdated = (async () => {
     const results = await Promise.allSettled(tools.map((tool) =>
-      document.modelContext.registerTool(tool, { signal: batchSignal })
+      registerAgentTool(tool, { signal: batchSignal })
     ));
-    if (results.some((result) => result.status === 'rejected')) {
+    if (results.some((result) => result.status === 'rejected' || result.value === false)) {
       batch.abort();
     }
     return results;
   })();
   // A synchronous InvalidStateError or NotAllowedError must not skip the return.
   try {
-    document.modelContext.waitForToolsUntil?.(toolsUpdated);
+    waitForToolsUntil(toolsUpdated);
   } catch (err) {
     if (err?.name !== 'InvalidStateError' && err?.name !== 'NotAllowedError') throw err;
   }
@@ -636,7 +716,7 @@ export function registerToolsWhenReady(tools, signal) {
 }
 ```
 
-The abort that removes the tools which did register is part of `toolsUpdated`, so the wait covers it when `waitForToolsUntil()` returns. The `registerTool()` calls have already started when `waitForToolsUntil()` runs. The method throws `InvalidStateError` or `NotAllowedError` synchronously, before it records the promise. The `try` handles those two names, so `return toolsUpdated` still runs and the caller receives the batch promise. The `catch` rethrows any other exception.
+The abort that removes the tools which did register is part of `toolsUpdated`, so the wait covers it when `waitForToolsUntil()` returns. The registration calls have already started when `waitForToolsUntil()` runs. The method throws `InvalidStateError` or `NotAllowedError` synchronously, before it records the promise. The `try` handles those two names, so `return toolsUpdated` still runs and the caller receives the batch promise. The `catch` rethrows any other exception.
 
 Chapter 10 uses the same method when a route changes and the previous route’s tools are aborted first. `toolchange` still fires once per registration and once per unregistration. Issue #374, open on 27 November 2026, asks whether those events should be coalesced. The draft still fires one event per change.[^ch05-52]
 
@@ -659,17 +739,17 @@ Both tools wrap code Fjord Table already had, both put their results on screen b
 
 ## Chapter summary
 
-- `document.modelContext` is one `ModelContext` per document, exposed only in secure contexts. Its tools belong to the document and disappear with it. It moved from `navigator` in May 2026 because a `Window` can outlive its first document, and `provideContext()` and `clearContext()` were removed in March 2026 because they let any script replace a site’s tools. The IDL in the 27 October 2026 draft is unchanged from mid-October.
-- `'modelContext' in document` detects support, trial or flag status and a secure context in one test. It doesn’t guarantee permission: registration can still reject with `NotAllowedError` (Permissions Policy `tools`, default `'self'`) or `InvalidStateError` (a document that isn’t fully active). Detect, then await and catch.
-- `registerTool(tool, options)` takes a `ModelContextTool` (`name`, `description` and `execute` required, `title`, `inputSchema` and `annotations` optional) and options (`signal`, `exposedTo`). It resolves to `undefined` once the tool is registered. Unknown dictionary members are silently ignored.
+- Registration has two homes in December 2026. Chrome 159 stable and Chrome 160 early stable register flat dictionaries on `document.modelContext`, one `ModelContext` per document, exposed only in secure contexts. Current spec text, through pull request #429 (22 December 2026), registers on `window.toolManager` and leaves `document.modelContext` with `getTools()` and `toolchange`. Tools belong to the document and disappear with it either way. `modelContext` moved from `navigator` in May 2026 because a `Window` can outlive its first document, and `provideContext()` and `clearContext()` were removed in March 2026 because they let any script replace a site’s tools.
+- Feature-detect the method on its home: `'toolManager' in window` for the spec shape, `'modelContext' in document` for the Chrome trial shape. Presence doesn’t guarantee permission. Registration can still reject with `NotAllowedError` (Permissions Policy `tools`, default `'self'`, not renamed) or `InvalidStateError` (a document that isn’t fully active). Detect, then await and catch. Listing 5.3 is the bridge, and it prefers the spec home when a build exposes both.
+- Write the flat tool (`name`, `description` and `execute` required in Chrome, `title`, both schemas and `annotations` optional there) and let the helper nest it. In spec text `name` and `execute` are always required, `naturalLanguageProperties` is optional as a whole, and `description`, `inputSchema` and `outputSchema` are required inside it. Omitting that dictionary registers a generic tool that other documents can call and the browser agent cannot see. Options are `signal` and `exposedTo`, with `exposedTo` defaulting to `[]`, same-origin only. Registration resolves to `undefined`. Unknown dictionary members are silently ignored, which is why a flat dictionary must never go straight to `window.toolManager`.
 - Names must be 1–128 characters of ASCII letters, digits, `_`, `-` and `.`, unique within the document. These are MCP’s recommended rules, enforced. Descriptions can’t be empty and are the most important text you write. Chrome suggests keeping descriptions under 500 characters and outputs under 1,500.
-- The schema is stringified at registration and isn’t validated, and neither are calls against it. Whether schemas should become required and browser-validated is an active debate. Validate strictly in code, keep schemas simple and descriptive, and ask only for what the tool needs.
+- Schemas are stringified at registration and aren’t validated, and neither are calls against them. December made both schemas required for model-facing tools in spec text, without making the browser validate anything. A schema or input that serializes to a non-object now rejects with `TypeError`, arrays accepted. Validate strictly in code, keep schemas simple and descriptive, and ask only for what the tool needs.
 - `execute(input, { signal })` receives a fresh object parsed from JSON. Its return value is serialized with `JSON.stringify()`: under the draft, `undefined`, `BigInt` and circular values fail (a proposal would turn `undefined` into `"null"`), and thrown errors reach the caller only as `OperationError`. Chromium 156 still says `UnknownError`, returns plain strings without quotes and turns `undefined` into the string `undefined`, and a Chrome documentation co-author has called the Chrome behaviour wrong. Resolve only when the page shows the same state, and return recoverable failures as values the agent can act on.
 - Unregister by aborting the `AbortSignal` passed at registration. One controller can remove many tools, and a view that owns several tools should register them as a batch. Unregistering doesn’t cancel a call that is already running, and changing what the model reads means unregistering and registering again.
-- `waitForToolsUntil(promise)` records that asynchronous registration is still in progress. Call it while the promise is pending. `Promise.allSettled()` covers every registration in the batch. `Promise.all()` can settle, by rejecting, while other registrations are still running. Put a retry or a rollback abort inside that same promise. The method returns `undefined` and throws `InvalidStateError` or `NotAllowedError` synchronously. Listing 5.7 catches those two and still returns the batch promise. `getTools()` does not wait. The specification’s timeout is implementation-defined. In Chrome 160.0.8185.0 a 10-second timer warns, and the agent observation times out at 10 seconds. The document stays not ready until the promises settle. Feature-detect with `waitForToolsUntil?.()`. None of that was re-tested in this book.
-- Still open: whether `inputSchema` becomes required and who validates it, native checks of `outputSchema` (issue #92), the `undefined` and plain-string results, continuation tokens (an explainer, not yet in the draft or in Chrome), `null` results after navigation, the old `UnknownError` in Chrome, when a new document should start not-ready (issue #328), and small naming questions (`registerTool()`’s return value, empty titles, `execute` versus `run`). The `Tool` interface has merged (Appendix E).
+- `waitForToolsUntil(promise)` records that asynchronous registration is still in progress, on `document.modelContext` in Chrome 160 and on `window.toolManager` in spec text. Call it while the promise is pending, through the helper in Listing 5.3. `Promise.allSettled()` covers every registration in the batch. `Promise.all()` can settle, by rejecting, while other registrations are still running. Put a retry or a rollback abort inside that same promise. The method returns `undefined` and throws `InvalidStateError` or `NotAllowedError` synchronously. Listing 5.7 catches those two and still returns the batch promise. `getTools()` does not wait. The specification’s timeout is implementation-defined. In Chrome 160.0.8185.0 a 10-second timer warns, and the agent observation times out at 10 seconds. The document stays not ready until the promises settle. Listing 5.7 ran in Chromium 156 on 23 December 2026. The Chrome 160 timer behaviour was not re-tested in this book, and the spec-shape path was exercised against a mock, not run in a Chrome build.
+- Still open: who validates schemas and results (issue #92), the `undefined` and plain-string results, whether `tool.execute()` will resolve with a JavaScript value instead of a string, continuation tokens (an explainer, not yet in the draft or in Chrome), `null` results after navigation, the old `UnknownError` in Chrome, when a new document should start not-ready (issue #328), and small naming questions (`registerTool()`’s return value, empty titles, `execute` versus `run`). The `Tool` interface has merged (Appendix E), and generic tool calling has partly landed (Appendix F).
 
-Chapter 6 picks up where this one stops: the four annotation hints Fjord Table has been setting without explanation, the step-by-step lifecycle of a call with its `toolactivated` and `toolcancel` events, cancellation through the per-call signal, and how the platform errors in Table 5.5 reach the caller.
+Chapter 6 picks up where this one stops: the four annotation hints Fjord Table has been setting without explanation, the step-by-step lifecycle of a call with its `toolactivated` and `toolcancel` events and their two possible homes, cancellation through the per-call signal, and how the platform errors in Table 5.5 reach the caller.
 
 ## Notes
 
@@ -727,3 +807,4 @@ Chapter 6 picks up where this one stops: the four annotation hints Fjord Table h
 [^ch05-52]: webmachinelearning/webmcp issue #374, “Batch toolChange notifications for tool registry changes”, opened 4 November 2026, still open on 27 November 2026. Pull request #373 adds the same question as an inline issue on the notify-documents steps. <https://github.com/webmachinelearning/webmcp/issues/374>
 [^ch05-output-validation]: webmachinelearning/webmcp issue #92, “Who owns the validation layer?”, open on 15 November 2026; the November comments continue to discuss output mismatch handling and do not establish native `executeTool()` rejection behavior. <https://github.com/webmachinelearning/webmcp/issues/92>
 [^ch05-output-extension]: GoogleChromeLabs/webmcp-extension pull request #98, “Add support for tool outputSchema”, open on 15 November 2026; the example validates results in the agent host before model delivery. <https://github.com/GoogleChromeLabs/webmcp-extension/pull/98>
+[^ch05-dec]: December 2026 actualization, checked 23 December 2026. WebMCP specification text through pull request #429 (22 December 2026, a tool result is dropped if serializing it makes the document inactive), including pull request #404 (4 December 2026, `exposedTo` defaults to `[]`), pull request #410 (8 December 2026, schemas and execution input that serialize to a non-object reject with `TypeError`, arrays accepted), pull request #416 (14 December 2026, `window.toolManager` takes over `registerTool()`, `waitForToolsUntil()`, `toolactivated` and `toolcancel`, with `naturalLanguageProperties`), pull request #417 (16 December 2026, `naturalLanguageProperties` optional as a whole, validation only when present) and pull request #420 (18 December 2026, `tool.execute(input, options)`, `Promise<DOMString>`, a pure move from `executeTool()`) <https://webmachinelearning.github.io/webmcp/> <https://github.com/webmachinelearning/webmcp/pull/416> <https://github.com/webmachinelearning/webmcp/pull/420>. Chrome for Developers, “WebMCP API updates” (updated 14 December 2026) and “Imperative API” (updated 26 November 2026) for the flat trial shape, optional `outputSchema` in Chrome 159 and `waitForToolsUntil()` on `document.modelContext` in Chrome 160 <https://developer.chrome.com/docs/ai/webmcp/updates> <https://developer.chrome.com/docs/ai/webmcp/imperative-api>. Chromium `WebMCPv2` flag code and the planned JavaScript-value return are from Chromium change text quoted in pull request #420. This chapter's demo suite was re-run on Chromium 156 on 23 December 2026 and passed, and the helper's spec-shape path was exercised against a `toolManager` mock. No Chrome 159, Chrome 160 or `toolManager` build was run.

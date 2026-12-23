@@ -32,3 +32,13 @@ Register override: professional developer book. Blog scaffolding and named ficti
 ## Pass: waitForToolsUntil (27 November 2026)
 
 Appendix D no longer says nothing after 8 October changes the API shape. `waitForToolsUntil()` is named as additive, with optional chaining before Chrome 160.0.8185.0. Figure D.1 was not redrawn. Sources and the listing ledger: `editorial/fidelity-ledger-wait-for-tools-until.md`.
+
+## December 2026 actualization (23 December 2026)
+
+Three eras, new Section D.7 flat-to-`toolManager` migration with Table D.4 and new Listing D.6 `registerAgentTool()` (throw policy); checklist and summary renumbered D.8/D.9. Note `appd-dec` added. New demo file `appendices/d-migration/after/register-agent-tool.js` still required; demos currently carry the helper in `dual-shape.js`.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.
+
+## Verification hedge update (23 December 2026)
+
+Hedges updated after the 23 December 2026 verification runs. Suite re-ran and passed, 22 checks, Listing D.6 syntax-checked among them. The D.6 file itself is not imported by the suite. The helper policy it prints was exercised against a `toolManager` mock in Listing 5.3's form. No `toolManager` build verified. Shared evidence: `editorial/fidelity-ledger-dec-2026.md` and `VALIDATION.md`.

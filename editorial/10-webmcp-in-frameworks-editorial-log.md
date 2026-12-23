@@ -62,3 +62,13 @@ Chapter 10 adds the route-change gap and Listing 10.12 (`on-route-change.js`). `
 ## Follow-up: summary and synchronous throw (27 November 2026)
 
 The chapter summary had told the reader to keep a rollback inside the promise and cited Listing 10.12. Listing 10.12 uses `Promise.allSettled()` and leaves a successful sibling registered. The summary and the route-change section now say that, and point the rollback at Listing 5.7. Listing 10.12 wraps `waitForToolsUntil?.()` in `try`, catches `InvalidStateError` and `NotAllowedError`, and returns the `Promise.allSettled()` promise. It did not return that promise in 3.1.0. `usewebmcp`, VueUse and Angular were not re-read. The Chromium 156 route tests were not re-run. The exact listing text is in `editorial/fidelity-ledger-wait-for-tools-until.md`.
+
+## December 2026 actualization (23 December 2026)
+
+Wrapper owns shape conversion; Listings 10.1, 10.8, 10.12 updated, 10.12 reconciliation adds the missing-field throw. Framework packages checked 2 Nov 2026, not re-read for December shape. Note `ch10-dec` added.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.
+
+## Verification hedge update (23 December 2026)
+
+Hedges updated after the 23 December 2026 verification runs. Listings 10.1, 10.8 and 10.12 re-ran on Chromium 156. Angular and React tests and typechecks passed in the flat shape, with a local type augmentation for flat `outputSchema`. Framework versions not re-read beyond the typechecks. Spec branch mock-tested only. Shared evidence: `editorial/fidelity-ledger-dec-2026.md` and `VALIDATION.md`.

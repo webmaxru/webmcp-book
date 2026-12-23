@@ -4,13 +4,13 @@
 >
 > — WebMCP specification, §2 Terminology[^appb-1]
 
-This glossary collects the terms the book uses, defined the way the chapters use them. Each entry ends with a pointer to the chapter that introduces the term, and sometimes to the chapter that goes deepest. Where a definition comes from outside the book, from the WebMCP draft, the MCP specification, the W3C Process, MDN or Chrome’s documentation, a footnote names the page. Those pages were first read on 14 and 15 October 2026, and I checked every entry again against the 27 October 2026 draft and the pages as they stood on 2 November 2026.
+This glossary collects the terms the book uses, defined the way the chapters use them. Each entry ends with a pointer to the chapter that introduces the term, and sometimes to the chapter that goes deepest. Where a definition comes from outside the book, from the WebMCP draft, the MCP specification, the W3C Process, MDN or Chrome’s documentation, a footnote names the page. Those pages were first read on 14 and 15 October 2026, I checked every entry again against the 27 October 2026 draft and the pages as they stood on 2 November 2026, and the December entries follow the specification text through 22 December 2026, checked on 23 December.[^appb-dec]
 
 Code identifiers are in `code font` and sort as if they had no punctuation, so `document.modelContext` sits under D and `:tool-form-active` under T. Section B.2 covers the book’s running examples.
 
 > **Still in flux: the vocabulary itself**
 >
-> WebMCP is a Community Group draft, and its words move with it. During 2026 the entry point has changed objects, two methods have gone, the annotations have moved into their own dictionary, the declarative attributes have left the specification (Appendix D), `getTools()` has changed from a `RegisteredTool` dictionary to a `Tool` interface (Appendix E) and `waitForToolsUntil()` was added on 24 November 2026 (Chapter 5). Entries marked *removed* or *proposed* describe things you will meet in older code, in Chrome’s trial or in open issues, but not in the 24 November 2026 draft. One open explainer, pull request #375, would move the API again (Appendix F). It was still open on 27 November 2026.
+> WebMCP is a Community Group draft, and its words move with it. During 2026 the entry point has changed objects twice, two methods have gone, the annotations have moved into their own dictionary and then into `naturalLanguageProperties`, the declarative attributes have left the specification (Appendix D), `getTools()` has changed from a `RegisteredTool` dictionary to a `Tool` interface (Appendix E), `waitForToolsUntil()` was added on 24 November 2026 (Chapter 5), and in December registration moved to `window.toolManager` while execution moved to `tool.execute()`. Entries marked *removed* or *proposed* describe things you will meet in older code or in Chrome’s trial, but not in the specification text through 22 December 2026. The generic-calling explainer, pull request #375, is no longer only an explainer. Its direction is that December text (Appendix F).
 
 ## B.1 Terms, A to Z
 
@@ -36,11 +36,11 @@ Code identifiers are in `code font` and sort as if they had no punctuation, so `
 
 **Agentic AI Foundation.** A directed fund under the Linux Foundation that has governed MCP since Anthropic donated it on 9 December 2025, and A2A since later in 2026. *Chapter 2.*
 
-**Agentic Web Working Group.** A proposed W3C Working Group whose draft charter names WebMCP as its one normative deliverable, with the draft state “Adopted from the Web Machine Learning Community Group”. The charter’s mission is “to develop specifications that facilitate web pages and applications to be leveraged by LLMs and AI agents.”[^appb-4] The W3C announced charter refinement on 1 October 2026 and expected it to last until about 10 November 2026.[^appb-5] *Chapter 4, Chapter 15 and Chapter 17.*
+**Agentic Web Working Group.** A proposed W3C Working Group whose proposed charter names “Site Capabilities for Agents” as its one normative deliverable, with the WebMCP specification as its initial input. The charter’s mission is “to develop specifications that facilitate web pages and applications to be leveraged by LLMs and AI agents.”[^appb-4] Charter refinement began on 1 October 2026. The proposed charter went to Advisory Committee review on 10 December 2026, with public comments invited through 15 January 2027.[^appb-5][^appb-dec] *Chapter 4, Chapter 15 and Chapter 17.*
 
 **agentInvoked.** *Declarative API, removed from the spec.* A boolean on `SubmitEvent` that is true when an agent, not a person, submitted a declarative tool’s form. *Chapter 8.*
 
-**annotations.** The optional `annotations` member of a tool definition: a `ToolAnnotations` dictionary of boolean hints that tell agents how to treat the tool. In the 27 October draft the members are `readOnlyHint`, `untrustedContentHint`, `consequentialHint` and `debugging`, all defaulting to `false`.[^appb-6] They are hints, not enforcement. MCP has its own, different set (see *MCP tool annotations*). *Chapter 6.*
+**annotations.** The optional `annotations` member of a tool definition: a `ToolAnnotations` dictionary of boolean hints that tell agents how to treat the tool. The members are `readOnlyHint`, `untrustedContentHint`, `consequentialHint` and `debugging`, all defaulting to `false`.[^appb-6] Flat in Chrome’s trial shape, they sit inside `naturalLanguageProperties` in the December draft. They are hints, not enforcement, and a site can misrepresent them. MCP has its own, different set (see *MCP tool annotations*). *Chapter 6 and Chapter 12.*
 
 **attribution.** In Chapter 16, linking an agent’s tool calls to the outcomes they led to, so that agent help shows up next to the orders it contributed to. *Chapter 16.*
 
@@ -86,13 +86,15 @@ Code identifiers are in `code font` and sort as if they had no punctuation, so `
 
 **`debugging`.** An annotation that marks a tool as intended for developer tooling rather than for agents serving users. Chrome’s documentation says it is available from Chrome 156.[^appb-33] *Chapter 6 and use in Chapter 14.*
 
-**declarative API.** *Removed from the spec on 8 October 2026, still in Chrome’s trial.* Turning an HTML `<form>` into a tool with attributes (`toolname`, `tooldescription`, `toolparamdescription`, `toolautosubmit`), with the browser synthesizing the input schema from the form’s controls. It now lives in a separate explainer. *Chapter 8 and Appendix A.*
+**declarative API.** *Removed from the spec on 8 October 2026, still out of it in December 2026, still in Chrome’s trial.* Turning an HTML `<form>` into a tool with attributes (`toolname`, `tooldescription`, `toolparamdescription`, `toolautosubmit`), with the browser synthesizing the input schema from the form’s controls. It now lives in a separate explainer. *Chapter 8 and Appendix A.*
 
 **developer trial.** A feature available behind a browser flag, for local testing only. WebMCP’s Chromium developer trial began in Chrome 146.[^appb-8] *Chapter 4 and Chapter 15.*
 
 **DevTools WebMCP pane.** A pane in the Application panel of Chrome DevTools. It lists a page’s tools as the agent sees them and logs every call with its status. *Chapter 9 and Chapter 14.*
 
-**`document.modelContext`.** The entry point of the WebMCP API: a `ModelContext` object on every `Document` in a secure context. The getter moved here from `Navigator` on 27 May 2026. Before that the API was `navigator.modelContext`. *Chapter 4 and in detail in Chapter 5.*
+**`document.modelContext`.** A `ModelContext` object on every `Document` in a secure context. The getter moved here from `Navigator` on 27 May 2026. Before that the API was `navigator.modelContext`. In Chrome’s trial shape it is the registration home. In the December draft it keeps discovery only, `getTools()` and `ontoolchange`, while registration lives on `window.toolManager`. *Chapter 4 and in detail in Chapter 5.*
+
+**dual-shape helper.** The book’s name for the one function that registers a flat tool definition in whichever shape a browser offers: regrouped under `naturalLanguageProperties` on `window.toolManager` for the December draft, flat on `document.modelContext` for Chrome’s trial. Listings 5.3 and 9.3 print it as `registerAgentTool()`. Feature-detect `window.toolManager` first, never the browser version, and throw if `description`, `inputSchema` or `outputSchema` is missing. No schema is synthesized. *Chapter 9, Chapter 10 and Appendix D.*
 
 **dual-era server.** An MCP server that serves both protocol eras: stateless *modern* requests (2026-07-28) and handshake-based *legacy* sessions (2025-11-25 and earlier). Trailhead’s backend server is one. *Chapter 3.*
 
@@ -108,17 +110,17 @@ Code identifiers are in `code font` and sort as if they had no punctuation, so `
 
 **execution signal.** The `AbortSignal` in the second argument to `execute`. The browser creates a fresh one for each call and aborts it when the call is cancelled. Aborting the *registration* signal does not abort calls already running. *Chapter 6 and Chapter 10.*
 
-**`executeTool()`.** The `ModelContext` method an in-page agent uses to call a tool it got from `getTools()`. It resolves with the tool’s result as a string. *Chapter 7.*
+**`executeTool()`.** *Chrome trial shape, removed from the draft on 18 December 2026.* The `ModelContext` method an in-page agent uses to call a tool it got from `getTools()`: `executeTool(tool, input, { signal })`. It resolves with the tool’s result as a string. The December draft replaces it with `tool.execute(input, { signal })`. *Chapter 7 and Chapter 9.*
 
 **explainer.** A non-normative document that sets out the problem a web feature solves, its use cases and the proposed shape, usually before or alongside a specification. WebMCP’s main explainer is its repository’s README. *Supplementary explainers* cover the declarative API, service workers and continuations. *Chapter 4 and reading explainers in Chapter 17.*
 
-**`exposedTo`.** A `registerTool()` option: a list of origins whose documents in the same frame tree may see the tool through `getTools()`. Without it, a tool is visible only to same-origin documents. It does not affect the browser agent. *Chapter 7.*
+**`exposedTo`.** A `registerTool()` option: a list of origins whose documents in the same frame tree may see the tool through `getTools()`. Since 4 December 2026 it defaults to an empty list in the draft, so without it a tool is visible only to same-origin documents. It does not affect the browser agent. *Chapter 7 and Chapter 12.*
 
 **extended user context, cross-site context.** Two of the draft’s assumptions about agents. Besides the user’s identity, an agent may hold personalisation data, history and payment information, and it may correlate what it learned on one site with what it does on another. *Chapter 12.*
 
 ### F
 
-**feature detection.** Checking for an API before using it, here `if ('modelContext' in document)`. It tells you the API exists, not that a Permissions Policy allows you to use it. *Chapter 5 and the policy gap in Chapter 7.*
+**feature detection.** Checking for an API before using it. Since December 2026 that means checking both homes, `window.toolManager` and `'modelContext' in document`, and the method you are about to call. It tells you the API exists, not that a Permissions Policy allows you to use it. *Chapter 5, Chapter 9 and the policy gap in Chapter 7.*
 
 **formal objection.** A W3C member’s formal disagreement with a decision, such as a charter. Under the W3C Process it must receive formal consideration and a formal response, and one the Team cannot resolve goes to the W3C Council.[^appb-12] Apple warned of one when a pull request proposed moving WebMCP into the Web Machine Learning Working Group. That pull request was closed unmerged on 13 October 2026. *Chapter 15.*
 
@@ -128,7 +130,9 @@ Code identifiers are in `code font` and sort as if they had no punctuation, so `
 
 ### G
 
-**`getTools()`.** The `ModelContext` method an in-page agent uses to list the tools it may call, from its own document and from frames that exposed tools to it. It resolves with `Tool` objects, sorted by name. Before Chrome 160.0.8173.0 the entries were `RegisteredTool` dictionaries. *Chapter 7 and Appendix E.*
+**`getTools()`.** The `ModelContext` method an in-page agent uses to list the tools it may call, from its own document and from frames that exposed tools to it. It stayed on `document.modelContext` in the December draft. It resolves with `Tool` objects, sorted by name. Before Chrome 160.0.8173.0 the entries were `RegisteredTool` dictionaries. *Chapter 7 and Appendix E.*
+
+**generic tool.** A tool registered on `window.toolManager` without `naturalLanguageProperties`. Other documents can discover and execute it, subject to the cross-origin gates, but it is not exposed to the browser agent and its text never enters a model’s context. The December 2026 counterpart of an agent-visible tool. *Chapter 12 and Chapter 15.*
 
 ### H
 
@@ -138,9 +142,9 @@ Code identifiers are in `code font` and sort as if they had no punctuation, so `
 
 ### I
 
-**in-page agent.** An agent written in JavaScript that runs inside a document, possibly in an iframe, and reaches tools through `getTools()` and `executeTool()`. Chapter 1 calls this kind a *page-embedded agent*. *Chapter 7.*
+**in-page agent.** An agent written in JavaScript that runs inside a document, possibly in an iframe, and reaches tools through `getTools()` plus `tool.execute()` in the December draft or `executeTool()` in Chrome’s trial shape. Chapter 1 calls this kind a *page-embedded agent*. *Chapter 7.*
 
-**`inputSchema`.** The JSON Schema object in a tool definition that describes the tool’s input. Optional in the draft. The agent treats it as guidance. The browser does not enforce it. *Chapter 5 and schema design in Chapter 11.*
+**`inputSchema`.** The JSON Schema object in a tool definition that describes the tool’s input. Optional as a flat field in Chrome’s trial shape, required inside `naturalLanguageProperties` for an agent-visible tool in the December draft. The agent treats it as guidance. The browser does not enforce it against call arguments. *Chapter 5 and schema design in Chapter 11.*
 
 **`instrumentTool()`.** Chapter 14’s wrapper for real-user measurement. It wraps a tool’s `execute`, records how long each call took and how it ended, and reports no inputs or outputs. The outcome is one of seven words: `ok`, the four non-success result statuses (`error`, `needs_input`, `refused`, `cancelled_by_user`), `threw` for an exception, and `aborted` when the caller’s signal ended the call. A caller’s abort is never counted as `cancelled_by_user`. Chapter 16’s `measure.ts` uses the same seven words. *Chapter 14 and Chapter 16.*
 
@@ -178,9 +182,9 @@ Code identifiers are in `code font` and sort as if they had no punctuation, so `
 
 **misrepresentation of intent.** Chapter 12’s fourth threat: a tool whose name or description says one thing while its code does another, whether by malice or by drift. *Chapter 12.*
 
-**ModelContext.** The interface of `document.modelContext`. In the 24 November 2026 draft it has four methods, `registerTool()`, `waitForToolsUntil()`, `getTools()` and `executeTool()`, and three events, `toolchange`, `toolactivated` and `toolcancel`. *Chapter 5 and Appendix A.*
+**ModelContext.** The interface of `document.modelContext`. In the 24 November 2026 draft it had four methods, `registerTool()`, `waitForToolsUntil()`, `getTools()` and `executeTool()`, and three events. In the December text it keeps `getTools()` and `ontoolchange` only. Registration, readiness and the activation events moved to `ToolManager`. Chrome’s trial still exposes the flat November surface. *Chapter 5 and Appendix A.*
 
-**ModelContextTool.** The dictionary you pass to `registerTool()`: `name`, `title`, `description`, `inputSchema`, `execute` and `annotations`. *Chapter 5.*
+**ModelContextTool.** *Flat shape.* The dictionary you pass to `document.modelContext.registerTool()` in Chrome’s trial: `name`, `title`, `description`, `inputSchema`, `outputSchema`, `execute` and `annotations`. The December draft’s counterpart is the `ToolManagerTool` dictionary, `name`, optional `naturalLanguageProperties` and `execute`. *Chapter 5.*
 
 **Model Context Tool Inspector.** A Chrome extension from the WebMCP tooling collection that lists a page’s tools in the side panel and lets you call them with JSON arguments, or hand a natural-language prompt to a model to see which tools it picks. *Chapter 9 and Chapter 14.*
 
@@ -190,11 +194,13 @@ Code identifiers are in `code font` and sort as if they had no punctuation, so `
 
 **`native-agent`.** *Proposed.* A keyword the explainer’s authors are considering for `exposedTo`, to control whether the browser’s built-in agent sees a tool. *Chapter 17.*
 
+**`naturalLanguageProperties`.** The December draft’s dictionary for everything an agent reads about a tool: optional `title`, required `description`, required `inputSchema`, required `outputSchema` and optional `annotations`. It is optional as a whole on `window.toolManager.registerTool()`. Present, the tool is exposed to the browser agent. Absent, the tool is a *generic tool*. *Chapter 5, Chapter 11 and Chapter 12.*
+
 **`navigator.modelContext`.** *Moved to `document.modelContext` on 27 May 2026.* The original location of the API. Chromium 156 doesn’t expose it. *Chapter 4 and Appendix D.*
 
 **`needs_input`.** The result status for a call that needs something only the user knows, shaped `{ status: 'needs_input', code: 'MISSING_INFORMATION', missing, message }`, where `missing` lists what to ask for (for example `missing: ['size']`). The agent asks the user, then calls again. *Chapter 11 and used in Chapter 13.*
 
-**NotAllowedError.** The `DOMException` raised when the `tools` Permissions Policy doesn’t allow the document to use WebMCP. `registerTool()`, `getTools()` and `executeTool()` reject a promise with it. `waitForToolsUntil()` throws it. *Chapter 7 and Appendix A.*
+**NotAllowedError.** The `DOMException` raised when the `tools` Permissions Policy doesn’t allow the document to use WebMCP. Registration, `getTools()` and execution reject a promise with it. `waitForToolsUntil()` throws it. *Chapter 7 and Appendix A.*
 
 **NotFoundError.** The `DOMException` the draft specifies when a called tool doesn’t exist in the target document (for example after it was unregistered), when the target’s origin doesn’t match the tool’s `origin`, or when the tool isn’t exposed to the caller. Chromium 156 reports `UnknownError` instead, which is spec lag, not a bug. *Chapter 5, Chapter 6 and Appendix A.*
 
@@ -208,11 +214,11 @@ Code identifiers are in `code font` and sort as if they had no punctuation, so `
 
 **`orderState`.** The field that carries a Trailhead order’s state (`'shipped'`, `'processing'`) in the backend MCP server’s `get_order_status` results. Like `ticketState`, it is named so that `status` stays reserved for the call’s outcome (see *result status*). *Chapter 3.*
 
-**origin trial.** A time-limited way for a site to turn on an experimental feature for real visitors by registering its origin and serving a token. Chrome’s documentation says origin trials give access to a feature “so that you can test this feature and offer it to your users, for a limited time.”[^appb-17] WebMCP has trials in Chrome (149 to 162) and Edge (until 30 March 2027).[^appb-8][^appb-18] *Chapter 4, tokens in Chapter 9 and Chapter 15.*
+**origin trial.** A time-limited way for a site to turn on an experimental feature for real visitors by registering its origin and serving a token. Chrome’s documentation says origin trials give access to a feature “so that you can test this feature and offer it to your users, for a limited time.”[^appb-17] WebMCP has trials in Chrome (149 to 162, with a further extension of the old API to 166 reported in December 2026 but not primary-verified here) and Edge (until 30 March 2027 as checked in November, 25 May 2027 in December reporting).[^appb-8][^appb-18][^appb-dec] *Chapter 4, tokens in Chapter 9 and Chapter 15.*
 
 **origin-trial token.** The signed string that enables a trial feature on a registered origin, delivered in a `<meta http-equiv="origin-trial">` tag or an `Origin-Trial` response header. *Chapter 9 and Chapter 15.*
 
-**`outputSchema`.** A JSON Schema describing a tool’s result. MCP has one, paired with `structuredContent`. WebMCP’s is optional on `ModelContextTool` and on `Tool`. Pull request #254 added it and merged on 2 November 2026. A tool registered without one has `outputSchema` `null` on the `Tool` object. The specification does not yet require `executeTool()` to reject a mismatch (issue #92).[^appb-32] *Chapter 3 (MCP), Chapter 5 and Chapter 17.*
+**`outputSchema`.** A JSON Schema describing a tool’s result. MCP has one, paired with `structuredContent`. WebMCP’s is optional as a flat field from Chrome 159 (pull request #254, merged 2 November 2026) and required inside `naturalLanguageProperties` for an agent-visible tool in the December draft. A flat-shape tool registered without one has `outputSchema` `null` on the `Tool` object. The specification does not yet require execution to reject a mismatch (issue #92), so harnesses validate. *Chapter 3 (MCP), Chapter 5 and Chapter 11.*
 
 **output injection.** Prompt injection that rides out of your tool in its result, for example in user-generated content the tool returns. Mark such tools with `untrustedContentHint`. *Chapter 12.*
 
@@ -244,7 +250,7 @@ Code identifiers are in `code font` and sort as if they had no punctuation, so `
 
 **refusal.** A tool outcome where the arguments were fine but a rule says no: a purchase limit, a sold-out item, a rate limit. It is returned as `{ status: 'refused', code, message }`, for example `code: 'OUT_OF_STOCK'` for a sold-out item or the Helpdesk Widget’s `TICKET_LIMIT` (see *result status*). Unlike an error, it isn’t the agent’s to fix by retrying, and Chapter 11 words it so the agent takes the decision back to the person. *Chapter 11 and applied in Chapter 6.*
 
-**`registerTool()`.** The method that adds a tool to a document: `document.modelContext.registerTool(tool, { signal, exposedTo })`. There is no `unregisterTool()`. Aborting the signal unregisters. *Chapter 4 and in detail in Chapter 5.*
+**`registerTool()`.** The method that adds a tool to a document. Flat in Chrome’s trial, `document.modelContext.registerTool(tool, { signal, exposedTo })`. Regrouped in the December draft, `window.toolManager.registerTool({ name, naturalLanguageProperties, execute }, { signal, exposedTo })`. There is no `unregisterTool()` in either shape. Aborting the signal unregisters. *Chapter 4 and in detail in Chapter 5.*
 
 **RegisteredTool.** *Removed from the draft on 19 November 2026.* The dictionary `getTools()` used to return: name, title, description, schemas, annotations, `window` and `origin`. Pull request #348 replaced it with `Tool`. Chrome before 160.0.8173.0 still returns the dictionary. Read `tool.source !== undefined ? tool.source : tool.window`, and do not build these objects by hand (Appendix E).[^appb-32] *Chapter 7, Appendix A and Appendix E.*
 
@@ -298,7 +304,7 @@ Code identifiers are in `code font` and sort as if they had no punctuation, so `
 
 **title.** An optional, human-readable label in a tool definition, for display in browser UI. `getTools()` returns an empty string when it’s missing (issue #224). *Chapter 5 and Chapter 11.*
 
-**`Tool`.** The interface `getTools()` returns for each visible tool, in the 23 November 2026 draft: `name`, `title`, `description`, `inputSchema`, `outputSchema`, `annotations`, `source` and `origin`. A missing schema or annotations value is `null`. `source` is a `WindowProxy`, or `null` if the registering document is no longer fully active. `executeTool()` takes this object and runs that registration, not whatever tool now has the same name. It is not structured-cloneable. The dictionary it replaced is *RegisteredTool*.[^appb-32] *Chapter 7, Appendix A and Appendix E.*
+**`Tool`.** The interface `getTools()` returns for each visible tool: `name`, `title`, `description`, `inputSchema`, `outputSchema`, `annotations`, `source` and `origin`. A missing schema or annotations value is `null`. `source` is a `WindowProxy`, or `null` if the registering document is no longer fully active. Execution runs that registration, not whatever tool now has the same name, through `tool.execute()` in the December draft or `executeTool()` in Chrome’s trial shape. Read fields explicitly. `JSON.stringify(tool)` returns `"{}"`, spreading copies nothing, and it is not structured-cloneable. The dictionary it replaced is *RegisteredTool*.[^appb-32] *Chapter 7, Chapter 14, Appendix A and Appendix E.*
 
 **tool.** A capability offered to a model as a name, a description written for the model and a schema for its input, plus code that runs when called. In WebMCP a tool is registered by a page and runs in the user’s tab. The interface object is `Tool`, above. *Chapter 1 and history in Chapter 2.*
 
@@ -306,17 +312,19 @@ Code identifiers are in `code font` and sort as if they had no punctuation, so `
 
 **`:tool-form-active`, `:tool-submit-active`.** *Declarative API, still in Chrome’s trial.* CSS pseudo-classes that match a form, and its submit button, while an agent is filling or submitting it. *Chapter 8.*
 
-**`toolactivated`.** The event fired at `document.modelContext` when a tool call begins, with the tool’s name. *Chapter 5, Chapter 6 and Chapter 8.*
+**`toolactivated`.** The event fired when a tool call begins, with the tool’s name. At `document.modelContext` in Chrome’s trial shape, at `window.toolManager` in the December draft. Declarative tools have no defined target in the draft shape. *Chapter 5, Chapter 6 and Chapter 8.*
 
 **`toolautosubmit`.** *Declarative API.* A boolean form attribute that lets the agent submit the form after filling it. Without it, the browser focuses the submit button and the person submits. *Chapter 8.*
 
-**`toolcancel`.** The event fired when a running tool call is cancelled, with the tool’s name. It arrives alongside the abort of the call’s execution signal. *Chapter 6 and Chapter 8.*
+**`toolcancel`.** The event fired when a running tool call is cancelled, with the tool’s name, on the same home as `toolactivated`. It arrives alongside the abort of the call’s execution signal. *Chapter 6 and Chapter 8.*
 
-**`toolchange`.** The event fired at `document.modelContext` when the set of tools changes. Agents use it to know when to re-read the tool list. *Chapter 5, Chapter 6 and Chapter 10.*
+**`toolchange`.** The event fired at `document.modelContext` when the set of tools changes, in both shapes. Agents use it to know when to re-read the tool list. *Chapter 5, Chapter 6 and Chapter 10.*
 
 **`tooldescription`, `toolname`, `toolparamdescription`.** *Declarative API.* Form attributes that give a declarative tool its description and name, and give a form control its parameter description. *Chapter 8.*
 
 **tool-level error.** A failure the tool reports as a value rather than an exception: `{ status: 'error', code, message }`, with a stable code and a sentence that tells the model how to fix the call. The draft allows this explicitly. The browser passes the result through as JSON. It is distinct from a platform error, a `DOMException` such as `NotFoundError` that the browser raises and the caller sees only by name. *Chapter 6 and wording in Chapter 11.*
+
+**`ToolManager`, `window.toolManager`.** The December draft’s registration home: a `[SecureContext]` `ToolManager` object on `Window` with `registerTool()`, `waitForToolsUntil()` and the `ontoolactivated` and `ontoolcancel` handlers. Introduced 14 December 2026. No Chrome build shipping it was verified for this edition, and Chrome’s trial still registers flat on `document.modelContext`. The helper's regrouping onto it was exercised against a mock on 23 December 2026. *Chapter 5, Chapter 9 and Chapter 15.*
 
 **tools ready.** A boolean on a document, in the 24 November 2026 draft. It is `true` when the set of `waitForToolsUntil()` promises is empty, and `false` while at least one remains. A promise leaves the set when it settles or when an implementation-defined timeout removes it. The specification starts it at `true`. Issue #328, still open on 27 November 2026, says a new document should start not-ready. An observation copies the flag. `getTools()` does not read it. *Chapter 5 and Appendix A.*
 
@@ -346,7 +354,7 @@ Code identifiers are in `code font` and sort as if they had no punctuation, so `
 
 **W3C Council.** The body that decides a formal objection the W3C Team can’t resolve. *Chapter 15.*
 
-**`waitForToolsUntil(promise)`.** The `ModelContext` method added by pull request #373, merged 24 November 2026. The signature is `undefined waitForToolsUntil(Promise<any> promise)`. It tells tool consumers to wait until the promise settles, or until an implementation-defined timeout removes it. Several calls leave the document not-ready until every recorded promise has left the set. Fulfilment and rejection both count as leaving it, and so does that timeout. Chrome exposes it with `ModelContext` from 160.0.8185.0. In that revision a 10-second timer warns and the agent’s observation times out at 10 seconds. The document stays not ready until the promises settle. Call it as `waitForToolsUntil?.()` on older builds. *Chapter 5, Chapter 10 and Appendix A.*[^appb-35]
+**`waitForToolsUntil(promise)`.** The readiness method added by pull request #373, merged 24 November 2026, on `ModelContext` in Chrome 160 and on `ToolManager` in the December draft. The signature is `undefined waitForToolsUntil(Promise<any> promise)`. It tells tool consumers to wait until the promise settles, or until an implementation-defined timeout removes it. Several calls leave the document not-ready until every recorded promise has left the set. Fulfilment and rejection both count as leaving it, and so does that timeout. Chrome exposes it with `ModelContext` from 160.0.8185.0. In that revision a 10-second timer warns and the agent’s observation times out at 10 seconds. The document stays not ready until the promises settle. Call it as `waitForToolsUntil?.()` on whichever home offers it, and skip it on older builds. *Chapter 5, Chapter 10 and Appendix A.*[^appb-35]
 
 **web-platform-tests (WPT).** The shared, cross-browser test suite for web standards. The draft links to its WebMCP tests, which in places follow Chromium where the draft says something else (issue #332). *Chapter 6 and Chapter 14.*
 
@@ -354,7 +362,7 @@ Code identifiers are in `code font` and sort as if they had no punctuation, so `
 
 **Web Machine Learning Working Group (WebML WG).** The W3C Working Group, chartered until 30 April 2027, that a June 2026 pull request proposed should take on WebMCP. That proposal was closed unmerged on 13 October 2026. *Chapter 15.*
 
-**WebMCP.** A proposed web API that lets a page register JavaScript tools with `document.modelContext.registerTool()`, so agents can call them instead of operating the interface. It is a Draft Community Group Report (27 October 2026), not a W3C Standard.[^appb-1] *Chapter 4.*
+**WebMCP.** A proposed web API that lets a page register JavaScript tools, flat on `document.modelContext` in Chrome’s trial and regrouped on `window.toolManager` in the December draft, so agents can call them instead of operating the interface. It is a Draft Community Group Report, pinned in this edition to the text through 22 December 2026, not a W3C Standard.[^appb-1][^appb-dec] *Chapter 4.*
 
 **WebMCP domain (CDP).** The part of the Chrome DevTools Protocol that lets automation see and call a page’s tools. It has commands such as `WebMCP.enable` and `WebMCP.invokeTool`, and events such as `WebMCP.toolsAdded`.[^appb-29] *Chapter 14.*
 
@@ -415,3 +423,4 @@ Code identifiers are in `code font` and sort as if they had no punctuation, so `
 [^appb-33]: Chrome for Developers, “Imperative API” (last updated 16 October 2026). Version notes: the `debugging` annotation is available from Chrome 156. Framework section: “React has experimental support for WebMCP using the use-webmcp-tool package.” Version from the npm registry, read 2 November 2026. <https://developer.chrome.com/docs/ai/webmcp/imperative-api>
 [^appb-34]: WebMCP specification, Draft Community Group Report, 27 October 2026, §6.3.4 “Interaction with the Same-Origin Policy”, §6.3.4.1 “Two-Sided Opt-In” and §6.3.4.2 “Residual Risks” (added by pull request #326, merged 27 October 2026). Read 2 November 2026. <https://webmachinelearning.github.io/webmcp/#interaction-with-same-origin-policy>
 [^appb-35]: WebMCP specification, Draft Community Group Report, 24 November 2026, `waitForToolsUntil(promise)` (retrieved 27 November 2026), and Chromium commit `dc7d570dff77eca05dae42b1fa6e3b816205a94f`, canary 160.0.8185.0 (Chromium Dash, retrieved 27 November 2026). <https://github.com/webmachinelearning/webmcp/pull/373> <https://chromiumdash.appspot.com/commit/dc7d570dff77eca05dae42b1fa6e3b816205a94f>
+[^appb-dec]: December 2026 re-check, accessed 23 December 2026. Specification text through pull request #429 (22 December 2026): `window.toolManager` and `naturalLanguageProperties` (pull request #416, 14 December), that dictionary optional as a whole with generic tools not exposed to the browser agent (pull request #417, 16 December), `tool.execute()` (pull request #420, 18 December), and `exposedTo` defaulting to an empty list (pull request #404, 4 December). <https://webmachinelearning.github.io/webmcp/> Proposed Agentic Web Working Group charter to Advisory Committee review on 10 December 2026, public comments through 15 January 2027. <https://lists.w3.org/Archives/Public/public-new-work/2026Dec/0004.html> The reported origin-trial extension to Chrome 166 and 25 May 2027 dates were not primary-verified in that check (Chapter 15).

@@ -46,3 +46,9 @@ Register override: professional developer book. Blog scaffolding and named ficti
 - Flags (gaps, unsupported claims, likely factual problems). Write "None" if none.
   - `outputSchema` is described two ways, and both were left as written. The subsection “Declare the result shape, then validate it in the harness” says PR #254 added `outputSchema` to `ModelContextTool` and `RegisteredTool` (note `[^ch11-output-schema]` says the pull request was merged 2 November 2026). The later *Still in flux* note says there is no way yet to tell the agent the shape of a result in advance, and that PR #254 was last updated 26 October 2026 and is still open (note `[^ch11-22]` says open on 2 November 2026). Those claims disagree. Not corrected.
   - “The most common way to end up with too many tools is to wrap your API” was already in the chapter and was left as written. The support next to it is Anthropic’s “the error they see most”, plus the jjhub case. That is narrower than “most common” across WebMCP sites.
+
+## December 2026 actualization (23 December 2026)
+
+`outputSchema` design: required inside `naturalLanguageProperties`, optional flat, cover every status/refusal path, do not synthesize a schema. This is the source of the helper throw policy. Enforcement issue #92 noted. Note `ch11-dec` added. No listing code changed.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.

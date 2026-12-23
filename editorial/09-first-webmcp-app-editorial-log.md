@@ -61,3 +61,13 @@ Register override: professional developer book. Blog scaffolding and named ficti
 ## Pass: waitForToolsUntil (27 November 2026)
 
 Chapter 9 adds one sentence after the all-or-nothing rollback. Listing 9.4 was not edited and was not re-run. Sources and the listing ledger: `editorial/fidelity-ledger-wait-for-tools-until.md`.
+
+## December 2026 actualization (23 December 2026)
+
+Flag/origin-trial status hedged; Listing 9.3 prints `registerAgentTool()` with the throw policy; Listings 9.1, 9.2, 9.5, 9.9 updated. Note `ch09-dec` added. Figure 9.3 caption notes December not drawn.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.
+
+## Verification hedge update (23 December 2026)
+
+Hedges updated after the 23 December 2026 verification runs. Listings 9.1, 9.2, 9.3, 9.5 and 9.9 re-ran in the chapter suite on Chromium 156, flat branch, and passed. Spec branch exercised against a `toolManager` mock only. No `toolManager` build verified. Origin-trial extension hedge unchanged. Shared evidence: `editorial/fidelity-ledger-dec-2026.md` and `VALIDATION.md`.

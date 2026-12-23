@@ -34,3 +34,13 @@ Register override: professional developer book. Blog scaffolding and named ficti
 ## Pass: waitForToolsUntil (27 November 2026)
 
 `ModelContext` has four methods. New entries: tools ready and `waitForToolsUntil()`. The flux note says the draft date is 24 November 2026 and that pull request #375 was still open on 27 November. Sources and the listing ledger: `editorial/fidelity-ledger-wait-for-tools-until.md`.
+
+## December 2026 actualization (23 December 2026)
+
+New `window.toolManager`/`ToolManager`, `naturalLanguageProperties`, generic tool and dual-shape helper entries; related entries updated. Reconciliation 23 Dec: helper entry states the throw/no-synthesis policy. Note `appb-dec` added.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.
+
+## Verification hedge update (23 December 2026)
+
+Hedge updated after the 23 December 2026 verification runs. The `ToolManager` entry now records the mock-exercised regrouping next to the unchanged no-Chrome-build-verified hedge. Origin-trial dates remain not primary-verified. Shared evidence: `editorial/fidelity-ledger-dec-2026.md` and `VALIDATION.md`.

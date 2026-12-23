@@ -35,3 +35,9 @@ Register override: professional developer book. Blog scaffolding and named ficti
 - Kept on purpose: “when I checked in November 2026” and “which I co-author”. All dates, names, percentages, Table 2.1, Figures 2.1 and 2.2, footnotes, the epigraph, and the H1. “And no compiler will tell you.” and “That worked in papers.” stay as limits.
 - Flags (gaps, unsupported claims, likely factual problems). Write "None" if none.
   - None.
+
+## December 2026 actualization (23 December 2026)
+
+December regrouping under `naturalLanguageProperties` used as evidence for the core/envelope split. Note `ch02-dec` added. No listing change claimed as run.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.

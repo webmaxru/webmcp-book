@@ -35,3 +35,13 @@ Register override: professional developer book. Blog scaffolding and named ficti
 ## Pass: waitForToolsUntil (27 November 2026)
 
 Appendix C’s demo table names Listing 5.7, Listing 10.12 and the Chapter 17 adapter and probe changes. None of those files were executed. Sources and the listing ledger: `editorial/fidelity-ledger-wait-for-tools-until.md`.
+
+## December 2026 actualization (23 December 2026)
+
+December re-check scope, spec pin, Chrome pages, hedged trial dates, Mozilla positive, charter review, demos byte-identity caveat. Note `appc-dec` added.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.
+
+## Verification hedge update (23 December 2026)
+
+Hedges updated after the 23 December 2026 verification runs. The byte-identity caveat is replaced with the checked result: 106 of 106 path-labelled listings identical, all 20 demo projects green on Chromium 156, both mocks named. No Chrome 159, Chrome 160 or `toolManager` build was run. Origin-trial and draft-stamp hedges unchanged. Shared evidence: `editorial/fidelity-ledger-dec-2026.md` and `VALIDATION.md`.

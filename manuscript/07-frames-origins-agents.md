@@ -6,19 +6,19 @@
 
 ## A page is more than one document
 
-Chapters 4 to 6 treated a WebMCP site as one page: Fjord Table registers its tools on `document.modelContext`, and an agent in the browser finds and calls them. That is the common case, but how many real pages are really one document? A SaaS dashboard embeds a payment form from its processor, a chat bubble from a support vendor, a map, a video player and a couple of analytics frames. Every `<iframe>` holds a document of its own, often from a different origin, and every document has its own `ModelContext`.[^ch07-2]
+Chapters 4 to 6 treated a WebMCP site as one page: Fjord Table registers its tools, flat on `document.modelContext` in Chrome’s trial shape and nested on `window.toolManager` in current spec text, and an agent in the browser finds and calls them. That is the common case, but how many real pages are really one document? A SaaS dashboard embeds a payment form from its processor, a chat bubble from a support vendor, a map, a video player and a couple of analytics frames. Every `<iframe>` holds a document of its own, often from a different origin, and every document has its own `ModelContext` and, in the spec shape, its own `ToolManager`.[^ch07-2][^ch07-dec]
 
 This chapter is about what happens to tools in that tree of documents. It answers three questions:
 
 - **Who may register tools?** The `tools` Permissions Policy decides which frames get to use the API at all.
 - **Who may see and call them?** `exposedTo` on the provider’s side and `fromOrigins` on the consumer’s side decide whether tools cross an origin boundary.
-- **Who is the agent?** Besides the browser’s own agent, the specification has room for agents written in JavaScript that live in the page (`getTools()` and `executeTool()`), and in practice there are also agents that live in browser extensions.
+- **Who is the agent?** Besides the browser’s own agent, the specification has room for agents written in JavaScript that live in the page (`getTools()` for discovery in both shapes, then `executeTool()` in Chrome’s trial shape or `tool.execute()` in spec text), and in practice there are also agents that live in browser extensions. December also added a fourth party to keep in mind: another document calling a generic tool that no browser agent can see.
 
 The running example is the book’s third project, the **Helpdesk Widget**. Supportly, a fictional support-software vendor, serves an embeddable help widget from `https://widget.supportly.example`. Ledgerly, a fictional invoicing dashboard at `https://app.ledgerly.example`, embeds it. The widget registers three tools: `search_articles` and `get_ticket_status`, which only read, and `create_ticket`, which opens a ticket with Supportly’s staff. Ledgerly has an assistant of its own, a small in-page agent that should be able to use Supportly’s tools as well as Ledgerly’s. Nobody else on the page should.
 
-Everything below was checked against the WebMCP Draft Community Group Report dated 27 October 2026, Chrome’s developer documentation, and the open issues and pull requests in the `webmachinelearning/webmcp` repository, re-read on 2 November 2026.[^ch07-3] The cross-origin algorithms this chapter relies on are the same as in the 15 October draft that the first edition used. What is new is that the specification now *explains* them, in a security section that was still unwritten two weeks earlier.
+Everything below was first checked against the WebMCP Draft Community Group Report dated 27 October 2026, Chrome’s developer documentation, and the open issues and pull requests in the `webmachinelearning/webmcp` repository, re-read on 2 November 2026.[^ch07-3] The December update re-checked spec text on 23 December 2026, through pull request #429 (22 December), and Chrome’s documented trial shape as of its 26 November imperative API page and 14 December updates page. The cross-origin gates did not change in December. What changed is where registration and execution live, that `exposedTo` now defaults explicitly to `[]`, and that a tool without `naturalLanguageProperties` is generic: discoverable and executable by other documents through the same gates, invisible to the browser agent.[^ch07-dec]
 
-Every behaviour marked “tested” was observed in Chromium 156.0.8078.4 with the `WebMCPTesting` feature switched on (the switch behind `chrome://flags/#enable-webmcp-testing`[^ch07-4]), with Ledgerly and Supportly served from two different local origins. The tests live in the book’s demos repository, in `chapters/07-frames-origins-agents/` (the listing labels below give paths inside that folder), and all 30 of them passed on 15 October 2026 and again on 2 November 2026. Chrome 156 is the stable channel now, but my build is an early one, and I haven’t tested 157 or later. Where Chromium and the draft disagree, I say so.
+Every behaviour marked “tested” was observed in Chromium 156.0.8078.4 with the `WebMCPTesting` feature switched on (the switch behind `chrome://flags/#enable-webmcp-testing`[^ch07-4]), with Ledgerly and Supportly served from two different local origins. The tests live in the book’s demos repository, in `chapters/07-frames-origins-agents/` (the listing labels below give paths inside that folder), and all 30 of them passed on 15 October 2026 and again on 2 November 2026. Those results are historical. The suite was re-run on Chromium 156 on 23 December 2026, and all 31 checks passed, dual-shape listing edits included, in the flat shape. I have not tested Chrome 159, Chrome 160 or any `window.toolManager` build for this edition. The spec-shape branch was exercised against a `toolManager` mock in the Fjord Table demo, not in a browser (Chapter 14). Where Chromium 156 and current spec text disagree, I say so.
 
 ![Figure 7.1 — Ledgerly’s frame tree. The top-level document and Supportly’s widget frame each have their own ModelContext. Three independent opt-ins stand between the widget’s tools and Ledgerly’s agent.](images/figure-7-1.png)
 
@@ -28,9 +28,9 @@ Figure 7.1 shows the shape of the whole chapter. A cross-origin tool reaches an 
 
 The gates depend on which kind of agent is looking.
 
-The specification describes a **browser agent**: the assistant built into the browser, which “does not run JavaScript on the page.” It gets its view of the page by performing an *observation*, an implementation-defined snapshot that includes, at minimum, a tool map. The observation walks every document in the tab’s frame tree and records, for each document, an *observed tool collection* with that document’s origin and its tools. A note in the draft adds that user agents “are expected to include the origin field to avoid confusion that could be exploited by an attacker.”[^ch07-5] The browser agent sees the tools of every frame, labelled by origin. The `exposedTo` and `fromOrigins` options don’t apply to it, because it isn’t a document. Only the Permissions Policy decides which frames can register tools in the first place.
+The specification describes a **browser agent**: the assistant built into the browser, which “does not run JavaScript on the page.” It gets its view of the page by performing an *observation*, an implementation-defined snapshot that includes, at minimum, a tool map. The observation walks every document in the tab’s frame tree and records, for each document, an *observed tool collection* with that document’s origin and its tools. A note in the draft adds that user agents “are expected to include the origin field to avoid confusion that could be exploited by an attacker.”[^ch07-5] The browser agent sees the model-facing tools of every frame, labelled by origin. In spec text that means tools registered with `naturalLanguageProperties`. A generic tool without that dictionary is not exposed to the browser agent, however the gates are set. The `exposedTo` and `fromOrigins` options don’t apply to the browser agent, because it isn’t a document. Only the Permissions Policy decides which frames can register tools in the first place.
 
-The second kind is an **in-page agent**: an agent written in JavaScript that runs inside a document, “and possibly living in iframes,” in the draft’s words.[^ch07-2] It uses the two methods Chapter 5 set aside, `getTools()` to discover tools and `executeTool()` to call one. An in-page agent is just script in some origin, so the same-origin policy applies to it like to any other script, and that is what the two-sided opt-in is for.
+The second kind is an **in-page agent**: an agent written in JavaScript that runs inside a document, “and possibly living in iframes,” in the draft’s words.[^ch07-2] It uses `getTools()` on `document.modelContext` to discover tools in both shapes, then `executeTool()` in Chrome’s trial shape or `tool.execute()` in spec text to call one. Discovery is also how it meets generic tools, which arrive with an empty description and `null` schemas. An in-page agent is just script in some origin, so the same-origin policy applies to it like to any other script, and that is what the two-sided opt-in is for. The same gates govern a document calling a generic tool for its own purposes, with no model involved.
 
 A third kind, the extension agent, sits between the two. It runs JavaScript, but with the privileges of a browser extension. It gets its own section later in this chapter.
 
@@ -38,7 +38,7 @@ A third kind, the extension agent, sits between the two. It runs JavaScript, but
 
 ### The default is `'self'`
 
-Access to the whole API is gated behind a policy-controlled feature called `"tools"`, “which has a default allowlist of `'self'`.”[^ch07-6] Every method checks it first. `registerTool()`, `getTools()` and `executeTool()` each begin by asking whether the calling document is allowed to use the `tools` feature and, if not, return a promise rejected with a `NotAllowedError` `DOMException`.[^ch07-7] `waitForToolsUntil()`, added on 24 November 2026, makes the same check and throws `NotAllowedError` instead of rejecting a promise (Chapter 5). `getTools()` also skips any document in the tree that isn’t allowed to use the feature, and so does the tool-change notification.[^ch07-8]
+Access to the whole API is gated behind a policy-controlled feature called `"tools"`, “which has a default allowlist of `'self'`.”[^ch07-6] The generic-calling explainer suggested renaming it to `user-agent-tools` for model-facing exposure. That rename is not in current spec text, so `tools` is still the name to put in a header and in `allow`.[^ch07-dec] Every method checks it first. `registerTool()`, `getTools()` and execution each begin by asking whether the calling document is allowed to use the `tools` feature and, if not, return a promise rejected with a `NotAllowedError` `DOMException`.[^ch07-7] `waitForToolsUntil()`, added on 24 November 2026, makes the same check and throws `NotAllowedError` instead of rejecting a promise, from `document.modelContext` in Chrome 160 and from `window.toolManager` in spec text (Chapter 5). `getTools()` also skips any document in the tree that isn’t allowed to use the feature, and so does the tool-change notification.[^ch07-8]
 
 With the default allowlist, that means:
 
@@ -114,7 +114,7 @@ The error message Chromium gives is `Access to the feature "tools" is disallowed
 
 ### Feature detection doesn’t see the policy
 
-One result in those tests deserves its own paragraph. In every blocked case, `'modelContext' in document` was still `true` inside the widget. The `modelContext` attribute exists on every `Document` in a secure context where the browser supports WebMCP.[^ch07-2] The policy is checked when you call a method, not when you look for the attribute. Chapter 5 recommended detecting the API, then awaiting registration and catching errors. In an embeddable widget that advice stops being optional. A widget is embedded by customers you don’t control, and some of them will forget `allow="tools"`. Listing 7.3 returns `'blocked'` in that case instead of throwing, so the widget still works as an ordinary help widget for humans.
+One result in those tests deserves its own paragraph. In every blocked case, `'modelContext' in document` was still `true` inside the widget (*tested*, Chromium 156). The attribute exists on every `Document` in a secure context where the browser supports WebMCP, and the same caution applies to `'toolManager' in window` in the spec shape.[^ch07-2] The policy is checked when you call a method, not when you look for the attribute. Chapter 5 recommended detecting the API, then awaiting registration and catching errors. In an embeddable widget that advice stops being optional. A widget is embedded by customers you don’t control, and some of them will forget `allow="tools"`. Listing 7.3 returns `'blocked'` in that case instead of throwing, so the widget still works as an ordinary help widget for humans.
 
 > **Still in flux:** Today one feature, `tools`, covers both providing tools and consuming them. On 23 September 2026 issue #317 described a host that composes several cross-origin apps and one agent in iframes, and wants the apps to provide tools without using each other’s. It asked whether the policy should be split into two independently delegatable features, “conceptually” `allow="tools-provide"` and `allow="tools-consume"`.[^ch07-12] The same question came back after the Community Group’s face-to-face meeting at TPAC in late October: in issue #236, Mozilla’s Benjamin VanderSloot suggested that the policy should decide whether a frame’s tools may be rolled up into the embedder’s tool list, not whether the frame may register a tool at all, and Google’s Johann Hofmann concluded “I think we need to add a second permissions policy.”[^ch07-1] Both issues were still open on 2 November 2026. If a split lands, Listing 7.1’s single `allow="tools"` may need to become something more specific.
 
@@ -124,7 +124,7 @@ Getting past the Permissions Policy only means the widget can register tools. By
 
 ### The provider’s side: `exposedTo`
 
-`registerTool()` takes a second argument, the `ModelContextRegisterToolOptions` dictionary. Chapter 5 used its `signal` member. The other member is `exposedTo`, “an array of origins that control which documents this tool is exposed to, in the current document’s tree.”[^ch07-14] Listing 7.3 is the widget’s registration code.
+`registerTool()` takes a second argument, the registration options dictionary (`ModelContextRegisterToolOptions` in the flat shape, `ToolManagerRegisterToolOptions` in spec text). Chapter 5 used its `signal` member. The other member is `exposedTo`, “an array of origins that control which documents this tool is exposed to, in the current document’s tree.” Since 4 December 2026 the spec IDL spells its default out as `exposedTo = []`, and an empty list exposes the tool to same-origin documents only.[^ch07-14][^ch07-dec] Listing 7.3 is the widget’s registration code. Each Supportly tool declares a real `outputSchema`, as Listing 5.3’s helper policy requires. The local `registerAgentTool()` throws in the spec shape if a tool is missing `description`, `inputSchema` or `outputSchema`. It never synthesizes one.
 
 **Listing 7.3** `supportly/widget-tools.js` — Supportly registers three tools for the embedding page’s agent
 
@@ -139,15 +139,43 @@ const CUSTOMER_ORIGINS = {
   ledgerly: ['https://app.ledgerly.example'],
 };
 
+// Dual-shape registration, as in Listing 5.3. Write the tool flat.
+// Feature-detect window.toolManager and regroup under
+// naturalLanguageProperties there. Chrome's trial shape takes the flat
+// dictionary on document.modelContext. Missing description, inputSchema
+// or outputSchema throws. No schema is synthesized (Chapter 11).
+async function registerAgentTool(tool, options) {
+  if (window.toolManager?.registerTool) {
+    const { name, title, description, inputSchema, outputSchema,
+            annotations, execute } = tool;
+    if (!description || !inputSchema || !outputSchema) {
+      throw new TypeError(
+        `Tool "${name}" needs description, inputSchema and outputSchema ` +
+        'to be exposed to an agent in the toolManager shape');
+    }
+    return window.toolManager.registerTool({
+      name,
+      execute,
+      naturalLanguageProperties: {
+        ...(title ? { title } : {}),
+        description, inputSchema, outputSchema,
+        ...(annotations ? { annotations } : {}),
+      },
+    }, options);
+  }
+  return document.modelContext.registerTool(tool, options);
+}
+
 export async function registerWidgetTools(signal) {
-  if (!('modelContext' in document)) return 'unsupported';
+  if (!('toolManager' in window) && !('modelContext' in document)) {
+    return 'unsupported';
+  }
 
   const customer = new URLSearchParams(location.search).get('customer');
   const exposedTo = CUSTOMER_ORIGINS[customer] ?? [];   // ①
-  const mc = document.modelContext;
 
   try {
-    await mc.registerTool({
+    await registerAgentTool({
       name: 'search_articles',
       title: 'Search help articles',
       description:
@@ -157,6 +185,14 @@ export async function registerWidgetTools(signal) {
         type: 'object',
         properties: { query: { type: 'string', maxLength: 200 } },
         required: ['query'],
+      },
+      outputSchema: {
+        type: 'object',
+        properties: {
+          status: { enum: ['error'] },
+          code: { type: 'string' }, message: { type: 'string' },
+          articles: { type: 'array', items: { type: 'object' } },
+        },
       },
       annotations: { readOnlyHint: true },
       async execute({ query }) {
@@ -168,7 +204,7 @@ export async function registerWidgetTools(signal) {
       },
     }, { signal, exposedTo });                                   // ②
 
-    await mc.registerTool({
+    await registerAgentTool({
       name: 'create_ticket',
       title: 'Open a support ticket',
       description:
@@ -182,6 +218,15 @@ export async function registerWidgetTools(signal) {
           priority: { type: 'string', enum: ['low', 'normal', 'high'] },
         },
         required: ['subject', 'body', 'priority'],
+      },
+      outputSchema: {
+        type: 'object',
+        properties: {
+          status: { enum: ['error', 'cancelled_by_user', 'created'] },
+          code: { type: 'string' }, message: { type: 'string' },
+          ticketId: { type: 'string' },
+        },
+        required: ['status'],
       },
       annotations: { consequentialHint: true },
       async execute({ subject, body, priority }, { signal }) {
@@ -204,7 +249,7 @@ export async function registerWidgetTools(signal) {
       },
     }, { signal, exposedTo });
 
-    await mc.registerTool({
+    await registerAgentTool({
       name: 'get_ticket_status',
       title: 'Check a support ticket',
       description:
@@ -214,6 +259,15 @@ export async function registerWidgetTools(signal) {
         type: 'object',
         properties: { ticketId: { type: 'string', pattern: '^SUP-[0-9]+$' } },
         required: ['ticketId'],
+      },
+      outputSchema: {
+        type: 'object',
+        properties: {
+          status: { enum: ['error'] },
+          code: { type: 'string' }, message: { type: 'string' },
+          ticketId: { type: 'string' }, ticketState: { type: 'string' },
+          latestReply: { type: 'string' },
+        },
       },
       annotations: { readOnlyHint: true, untrustedContentHint: true },  // ④
       async execute({ ticketId }) {
@@ -241,7 +295,7 @@ export async function registerWidgetTools(signal) {
 
 The markers point at the parts that matter for this chapter.
 
-① **Who gets the tools.** The widget doesn’t trust the page that embeds it to say who it is. It reads a customer ID from its own URL and looks up the origins that customer registered with Supportly. In a real product the table would come from Supportly’s server, keyed by the customer’s account. If someone embeds the widget with `?customer=ledgerly` on a site that isn’t Ledgerly, nothing leaks: `exposedTo` names the origin that may *consume* the tools, and the browser checks it against the caller’s actual origin. An unknown customer gets an empty list, which exposes the tools to nobody outside Supportly. The tests cover that case: the widget still registers its tools, and Ledgerly’s agent sees none of them.
+① **Who gets the tools.** The widget doesn’t trust the page that embeds it to say who it is. It reads a customer ID from its own URL and looks up the origins that customer registered with Supportly. In a real product the table would come from Supportly’s server, keyed by the customer’s account. If someone embeds the widget with `?customer=ledgerly` on a site that isn’t Ledgerly, nothing leaks: `exposedTo` names the origin that may *consume* the tools, and the browser checks it against the caller’s actual origin. An unknown customer gets an empty list, which is now also the IDL default, and exposes the tools to nobody outside Supportly. The tests cover that case: the widget still registers its tools, and Ledgerly’s agent sees none of them.
 
 ② **One option per registration.** Each `registerTool()` call gets the same `signal` and the same `exposedTo`. Exposure is per tool, so a vendor could expose `search_articles` widely and keep `create_ticket` for a shorter list.
 
@@ -285,22 +339,21 @@ Why both sides have to agree. The section calls this “Why Two-Sided Opt-In Mat
 
 What stays risky. The section names two residual risks. Even after mutual opt-in, the two origins remain separate trust domains: providers must treat arguments as untrusted input, callers must treat cross-origin descriptions and results as untrusted data, and callers should inspect `origin` and `source` on each `Tool` to tell same-named tools apart (the 27 October draft said `window` on each `RegisteredTool`). Listing 7.5 keys tools by origin and name.[^ch07-19] And an agent working across several origins may carry state from one into tool calls on another. The spec calls this “a general risk of agentic browsing across the web rather than a WebMCP-specific threat.”[^ch07-19] Chapter 12 picks up both.
 
-## `getTools()` and `executeTool()`: building an in-page agent
+## `getTools()` and execution: building an in-page agent
 
-With the gates open, Ledgerly can build its assistant. The two methods are small. Listing 7.4 is their shape in the 23 November 2026 draft, and the 24 November draft does not change these two lines. The 27 October draft used a `RegisteredTool` dictionary here. Appendix E is the migration. `waitForToolsUntil()` is not in this listing. It tells a browser agent that registration is unfinished. It does not make `getTools()` wait (Chapter 5). An in-page agent that calls `getTools()` still sees whatever is registered at that moment.
+With the gates open, Ledgerly can build its assistant. Discovery did not move in December. `getTools()` stays on `document.modelContext` in both shapes, with `toolchange` beside it. Execution did move in spec text, onto the `Tool` object, on 18 December 2026. Listing 7.4 is the spec shape read on 23 December, through pull request #429. Chrome’s trial shape keeps `Promise<DOMString> executeTool(Tool tool, optional object inputObject, optional ModelContextExecuteToolOptions options = {})` on `ModelContext` instead, with no `execute()` on `Tool`. The 27 October draft used a `RegisteredTool` dictionary here. Appendix E is the migration. `waitForToolsUntil()` is not in this listing. It tells a browser agent that registration is unfinished. It does not make `getTools()` wait (Chapter 5). An in-page agent that calls `getTools()` still sees whatever is registered at that moment.
 
-**Listing 7.4** `ModelContext` — discovery and execution, from the specification’s IDL (23 November 2026 draft, abridged)
+**Listing 7.4** Discovery and execution, from the specification’s IDL (spec text through pull request #429, 22 December 2026, abridged)
 
 ```webidl
-partial interface ModelContext {
+[Exposed=Window, SecureContext]
+interface ModelContext : EventTarget {
   Promise<sequence<Tool>> getTools(optional ModelContextGetToolOptions options = {});
-  Promise<DOMString> executeTool(Tool tool,
-                                 optional object inputObject,
-                                 optional ModelContextExecuteToolOptions options = {});
+  attribute EventHandler ontoolchange;
 };
 
 dictionary ModelContextGetToolOptions { sequence<USVString> fromOrigins; };
-dictionary ModelContextExecuteToolOptions { AbortSignal signal; };
+dictionary ToolExecuteOptions { AbortSignal signal; };
 
 [Exposed=Window, SecureContext]
 interface Tool {
@@ -312,14 +365,14 @@ interface Tool {
   readonly attribute WindowProxy? source;
   readonly attribute USVString origin;
   readonly attribute object? annotations;
+  Promise<DOMString> execute(optional object inputObject,
+                             optional ToolExecuteOptions options = {});
 };
 ```
 
-(The real IDL declares both methods on `ModelContext` itself. `partial` here just leaves out what Chapter 5 already covered.)[^ch07-20]
-
 ### What `getTools()` returns
 
-`getTools()` resolves to a list of `Tool` objects.[^ch07-21] Most members repeat what the tool’s owner registered: `name`, `title`, `description`, a deep copy of `inputSchema` and of `outputSchema`, and the annotations. A schema or an annotations object that was not provided is `null`, not `undefined`. A missing `title` is still `""`. Two members locate the tool:
+`getTools()` resolves to a list of `Tool` objects.[^ch07-21] Most members repeat what the tool’s owner registered: `name`, `title`, `description`, a deep copy of `inputSchema` and of `outputSchema`, and the annotations. A schema or an annotations object that was not provided is `null`, not `undefined`. A missing `title` is still `""`. A generic tool registered without `naturalLanguageProperties` is the extreme case of the same rule. Its `description` is `""`, both schemas are `null`, and its annotations are `null`. That is how a consumer tells a web-to-web tool from a model-facing one, and Listing 7.7 filters on it before anything reaches a model. Two members locate the tool:
 
 - `source` is the `WindowProxy` of the document that registered the tool, or `null` if that document is no longer fully active. In Chromium 156 the member was `window`, and in the tests it was strictly equal to the iframe’s `contentWindow`. This edition has not re-tested that equality for `source` on Chrome 160. The specification’s getter returns that browsing context’s `WindowProxy`.
 - `origin` is the serialized origin of that document. The draft explains that it matters for cross-origin tools, because the consumer cannot otherwise get the tool’s origin from `source`.[^ch07-21]
@@ -363,19 +416,19 @@ export function watchTools(onChange, signal) {
 
 `watchTools()` debounces `toolchange`. In the tests the widget registered its three tools one after another, and Ledgerly received a separate event for each. Re-reading the list once after the burst is cheaper than three times, and the draft itself warns that the timing of `toolchange` relative to other tasks “cannot be relied upon.”[^ch07-18]
 
-### What `executeTool()` does
+### What execution does
 
-`executeTool(tool, input, { signal })` runs a tool “on the document it was registered on” and resolves to “the stringified result of the tool’s execution.”[^ch07-20] Chapter 6 followed a call from the agent’s side, so here are only the cross-origin details.
+`tool.execute(input, { signal })` in spec text, and `executeTool(tool, input, { signal })` in Chrome’s trial shape, run a tool “on the document it was registered on” and resolve to “the stringified result of the tool’s execution.” Pull request #420 describes the December move as a pure move, with the string result unchanged. A Chromium follow-up behind the `WebMCPv2` flag would resolve with the JavaScript value instead. I have not verified that in a build, so Listing 7.6 still parses a string and tolerates a plain-string result.[^ch07-20][^ch07-dec] Chapter 6 followed a call from the agent’s side, so here are only the cross-origin details.
 
-**It takes the object `getTools()` returned, not a dictionary you built.** The argument is a `Tool`. Callers cannot fabricate one. `executeTool()` looks the tool up by the internal id stored on that object, not by name. If the tool has been unregistered, the call rejects with `NotFoundError` even when a new tool has since been registered under the same name.[^ch07-23] In Chromium 156, when the value was still a `RegisteredTool` dictionary, a shallow copy of a tool from `getTools()` executed normally (tested). That copy is not a `Tool`, and it will not keep working on Chrome 160.
+**It takes the object `getTools()` returned, not a dictionary you built.** In the trial shape the argument is a `Tool`. In the spec shape the method is on that object, which makes the same point in the API itself. Callers cannot fabricate one. The browser looks the tool up by the internal id stored on that object, not by name. If the tool has been unregistered, the call rejects with `NotFoundError` even when a new tool has since been registered under the same name.[^ch07-23] In Chromium 156, when the value was still a `RegisteredTool` dictionary, a shallow copy of a tool from `getTools()` executed normally (*tested*). That copy is not a `Tool`, has no `execute()` method, and will not keep working on Chrome 160.
 
 **It doesn’t let you probe.** If the id is gone, or the tool is not exposed to the caller, the draft rejects with the same `NotFoundError`, so the caller cannot tell those two cases apart.[^ch07-23] The 27 October draft used that same error name to stop a caller from probing with a fabricated dictionary. Chromium 156 gave one answer for a made-up `name` and a forged `origin`, only under a different name: both rejected with `UnknownError` and the message “The operation failed for an unknown transient reason” (tested). The draft itself used `UnknownError` for these cases until 8 October 2026, when pull request #339 (commit b206dae) replaced it with `NotFoundError` and the other specific names, and Chromium 156 still implements the older text.[^ch07-30]
 
-> **Note:** Pull request #348 merged on 19 November 2026. Chrome 160.0.8173.0 is where `Tool` replaces `RegisteredTool`. Appendix E has the fallback. Issue #349, executing a tool whose document has an opaque origin, is still unresolved: `executeTool()` rejects that case with `NotSupportedError`.[^ch07-31] Listings 7.5 to 7.7 already pass through the object `getTools()` returned, which is what the new interface requires.
+> **Note:** Pull request #348 merged on 19 November 2026. Chrome 160.0.8173.0 is where `Tool` replaces `RegisteredTool`. Appendix E has the fallback. Issue #349, executing a tool whose document has an opaque origin, was still unresolved in the November text: execution rejects that case with `NotSupportedError`.[^ch07-31] Listings 7.5 to 7.7 pass through the object `getTools()` returned, which is what both execution shapes require.
 
 **Only a name crosses back.** When a tool fails, the caller sees a `DOMException` whose name comes from a small table of platform failures. The draft says that passing only the error’s name, rather than “any internal JavaScript exception object or message thrown in targetDocument,” prevents “leaking provider implementation details or stack traces across origins.”[^ch07-23] The tests checked this from the attacker’s side: the widget registered a tool that threw `new Error('db password is hunter2')`, and Ledgerly’s agent got `UnknownError: Tool was executed but the invocation failed…` with no trace of the message. Recoverable failures still belong in the return value, as Listing 7.3 does with `{ status: 'error', code: 'INVALID_INPUT', message: '"priority" must be low, normal or high.' }`, using the result vocabulary Chapter 11 sets out.
 
-**Cancellation crosses origins.** The caller’s `signal` is wired to the target. In the tests, aborting Ledgerly’s controller rejected `executeTool()` with an `AbortError` in Ledgerly, aborted the `signal` that Supportly’s `execute` callback received, and fired `toolcancel` at the widget’s `ModelContext`. The widget’s confirmation card disappeared, as Listing 7.3 intended. This matches the draft’s cancellation steps exactly.[^ch07-24] Chapter 6 covers cancellation in full, including why a cancelled tool may still finish its work.
+**Cancellation crosses origins.** The caller’s `signal` is wired to the target. In the Chromium 156 tests, aborting Ledgerly’s controller rejected `executeTool()` with an `AbortError` in Ledgerly, aborted the `signal` that Supportly’s `execute` callback received, and fired `toolcancel` at the widget’s `ModelContext` (*tested*). In spec text that event fires at the widget’s `ToolManager` instead. The signal wiring is unchanged. The widget’s confirmation card disappeared, as Listing 7.3 intended. This matches the draft’s cancellation steps exactly.[^ch07-24] Chapter 6 covers cancellation in full, including why a cancelled tool may still finish its work.
 
 Listing 7.6 wraps all of that into one function the agent loop can call.
 
@@ -387,7 +440,10 @@ export async function runTool(tool, input, { stop, timeoutMs = 15000 } = {}) {
   const signal = AbortSignal.any([stop, AbortSignal.timeout(timeoutMs)]);
   const hints = tool.annotations ?? {};
   try {
-    const text = await document.modelContext.executeTool(tool, input, { signal });
+    // Spec text: tool.execute(). Chrome trial shape: executeTool().
+    const text = typeof tool.execute === 'function'
+      ? await tool.execute(input, { signal })
+      : await document.modelContext.executeTool(tool, input, { signal });
     let value = text;
     try { value = JSON.parse(text); } catch { /* plain string result */ }
     return {
@@ -432,7 +488,7 @@ Table 7.3 collects what the tests observed when cross-origin calls went wrong, n
 
 Sources: the draft’s tool execution error table and method steps,[^ch07-25] and the Chromium results from this chapter’s tests, re-run on 2 November 2026. Every `UnknownError` in the Chromium column is a case the draft named `UnknownError` until 8 October 2026.[^ch07-30]
 
-Chrome’s guide adds one more case: `executeTool()` returns “null when a navigation is triggered.”[^ch07-9] In this chapter’s test, where the *widget’s* tool navigated the widget’s own frame, the caller got `UnknownError` and not `null`. Treat both as “the call didn’t complete, check the page”, and design consequential tools so that a lost answer can be checked afterwards: `create_ticket` returns a ticket ID, and `get_ticket_status` can confirm it.
+Chrome’s guide adds one more case: `executeTool()` returns “null when a navigation is triggered.”[^ch07-9] Current spec text adds the mirror case from pull request #429. If serializing the result makes the registering document inactive, the result is dropped. Neither case gives the caller a value to act on. In this chapter’s test, where the *widget’s* tool navigated the widget’s own frame, the caller got `UnknownError` and not `null`. Treat both as “the call didn’t complete, check the page”, and design consequential tools so that a lost answer can be checked afterwards: `create_ticket` returns a ticket ID, and `get_ticket_status` can confirm it.
 
 ### The loop
 
@@ -446,7 +502,8 @@ import { discoverTools } from './discover.js';
 import { runTool } from './run-tool.js';
 
 export function toFunctionDeclarations(catalog) {
-  return [...catalog].map(([alias, tool]) => ({
+  // Generic tools have no description and are not for the model.
+  return [...catalog].filter(([, tool]) => tool.description).map(([alias, tool]) => ({
     name: alias,
     description: `${tool.description} (provided by ${tool.origin})`,
     parameters: tool.inputSchema ?? { type: 'object', properties: {} },
@@ -476,7 +533,7 @@ export async function runAgent(goal, planner, { stop, maxSteps = 6, onStep = () 
 }
 ```
 
-Three choices in Listing 7.7 are worth copying. The catalog is rebuilt on every step, because frames come and go and tools appear after navigations. The tool’s origin is appended to the description the model sees, so a tool called `delete_everything` from an unexpected origin at least *looks* unexpected. And the planner never touches `executeTool()` itself: it returns a decision, and code that knows the rules about consequential tools and timeouts carries it out.
+Four choices in Listing 7.7 are worth copying. Generic tools are filtered out before the model sees the catalog, because a tool with no description was never meant for it. The catalog is rebuilt on every step, because frames come and go and tools appear after navigations. The tool’s origin is appended to the description the model sees, so a tool called `delete_everything` from an unexpected origin at least *looks* unexpected. And the planner never touches execution itself: it returns a decision, and code that knows the rules about consequential tools and timeouts carries it out.
 
 ![Figure 7.2 — The Helpdesk Widget at runtime: Ledgerly’s in-page agent discovers tools in two origins, runs create_ticket in Supportly’s frame, and the user confirms inside the widget.](images/figure-7-2.png)
 
@@ -488,7 +545,7 @@ The specification names two consumers, the browser agent and in-page agents. The
 
 ### Content scripts can already use the API
 
-There is no extension-specific WebMCP API yet. An extension uses the page API through a content script, and Chrome’s security guide says so in a note: “Chrome Extensions can query and execute WebMCP tools using content scripts.”[^ch07-13] Content scripts “live in an isolated world,” a private JavaScript environment that shares the page’s DOM but not its globals, and a manifest can inject them into every frame with `"all_frames": true`.[^ch07-28] Whether `document.modelContext` works from an isolated world wasn’t stated in any source I could find, so I tested it. It does: in Chromium 156 with the testing flag, a content script of an unpacked Manifest V3 extension called `getTools()` and `executeTool()` successfully, from the top frame and from inside Supportly’s cross-origin frame (tested).
+There is no extension-specific WebMCP API yet. An extension uses the page API through a content script, and Chrome’s security guide says so in a note: “Chrome Extensions can query and execute WebMCP tools using content scripts.”[^ch07-13] Content scripts “live in an isolated world,” a private JavaScript environment that shares the page’s DOM but not its globals, and a manifest can inject them into every frame with `"all_frames": true`.[^ch07-28] Whether `document.modelContext` works from an isolated world wasn’t stated in any source I could find, so I tested it. It does: in Chromium 156 with the testing flag, a content script of an unpacked Manifest V3 extension called `getTools()` and `executeTool()` successfully, from the top frame and from inside Supportly’s cross-origin frame (*tested*, October and November 2026). Whether `window.toolManager` is reachable from an isolated world, and whether a `Tool` from `getTools()` there carries `execute()`, was not tested. Listing 7.9 feature-detects execution for that reason.
 
 Please note one data point that doesn’t match. On 20 October 2026, Kenneth Christiansen, who works on an extension that consumes WebMCP tools, wrote in issue #74 that “today we have to inject a script into the page’s own world to reach `document.modelContext`, which any page script can see and interfere with.”[^ch07-29] I can’t tell from the comment which Chrome build or setup that refers to, and I tested only a page with the testing flag on, not one that enables WebMCP through an origin-trial token. If your extension targets origin-trial pages, test the isolated world there before you rely on it.
 
@@ -553,7 +610,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     const tool = tools.find((t) => t.name === msg.name && toolSource(t) === window);
     if (!tool) return reply({ error: 'NotFound' });
     try {
-      reply({ result: await document.modelContext.executeTool(tool, msg.args) });
+      const result = typeof tool.execute === 'function'
+        ? await tool.execute(msg.args)
+        : await document.modelContext.executeTool(tool, msg.args);
+      reply({ result });
     } catch (err) {
       reply({ error: err.name });
     }
@@ -602,41 +662,39 @@ Issue #74, opened on 3 February 2026, suggests that the specification’s author
 
 ## Design note: is this really a general communication primitive?
 
-Strip away the language-model vocabulary and look at what this chapter built. One document registers named functions with JSON-described inputs. Another document, in a different origin, lists them, calls one with a JSON object, can cancel the call, and gets a string back. Both sides opt in by origin, and the embedder holds a veto. That is a cross-origin remote procedure call mechanism, with better access control than most hand-written `postMessage` protocols.
+Strip away the language-model vocabulary and look at what this chapter built. One document registers named functions with JSON-described inputs. Another document, in a different origin, lists them, calls one with a JSON object, can cancel the call, and gets a string back. Both sides opt in by origin, and the embedder holds a veto. That is a cross-origin remote procedure call mechanism, with better access control than most hand-written `postMessage` protocols. In December 2026 the specification stopped treating that reading as a thought experiment. A tool registered without `naturalLanguageProperties` is exactly that mechanism, with the browser agent deliberately left out.[^ch07-dec]
 
-Jake Archibald made that observation in issue #236 on 3 August 2026. Calling functions across windows and workers is “a pain,” he wrote, which is why libraries such as Comlink exist. WebMCP’s registration plus per-origin exposure is most of a built-in Comlink, and the language-model use could “just fall out of the other capabilities.” He went further: service workers could register tools without any window open, and tools could be exposed “to the browser,” and through it to WebDriver and other tooling.[^ch07-1] The issue got busy again after TPAC. On 30 October the discussion turned to what the permissions policy should mean if tools become generic communication (the second-policy idea from the box above), and it was still open on 2 November.[^ch07-1]
+Jake Archibald made that observation in issue #236 on 3 August 2026. Calling functions across windows and workers is “a pain,” he wrote, which is why libraries such as Comlink exist. WebMCP’s registration plus per-origin exposure is most of a built-in Comlink, and the language-model use could “just fall out of the other capabilities.” He went further: service workers could register tools without any window open, and tools could be exposed “to the browser,” and through it to WebDriver and other tooling.[^ch07-1] The issue got busy again after TPAC. On 30 October the discussion turned to what the permissions policy should mean if tools become generic communication (the second-policy idea from the box above). The generic tool-calling explainer merged on 2 December 2026, registration moved to `window.toolManager` on 14 December, execution moved to `tool.execute()` on 18 December, and Mozilla’s position moved to positive on 16 December, tied to this direction. Workers and discovery beyond the frame tree did not land. Appendix F keeps the two lists apart.[^ch07-1][^ch07-dec]
 
 There are good arguments both ways. In favour: a general primitive would get more scrutiny and more users, the same cross-origin rules would serve the Helpdesk Widget whether or not a model is involved, and Ledgerly’s widget-to-host context tool from earlier in this chapter is already a non-agent use. Against: everything about WebMCP’s design is shaped by the fact that a probabilistic model chooses the calls. Natural-language descriptions, annotations such as `untrustedContentHint` and `consequentialHint`, and the security section’s long discussion of prompt injection make little sense for a plain RPC library, and a general primitive would invite developers to expose functions that were never written with an agent in mind.
 
 My view, for what it’s worth: build your tools as if the general reading might win, because good practice is the same either way. Validate every input in code, make consequential actions confirm in your own UI, return errors as values, and expose tools to as few origins as you can. Those habits hold up whether the caller is Chrome’s assistant, Ledgerly’s agent, an extension or a test harness.
 
-### Where the consumer API may be heading
+### Where the consumer API went, and what is still proposal
 
-Issue #227 deserves a closer look, because its proposal touches every listing in the second half of this chapter. On 26 October 2026, following a Community Group resolution, Khushal Sagar posted a concrete design.[^ch07-22] `document.modelContext` would keep only the provider side: `registerTool()` and the `toolactivated` and `toolcancel` events. The consumer side (`getTools()`, `executeTool()` and `toolchange`) would move to a new object, provisionally called `ModelContextClient`, available as `modelContextClient` on any window the caller holds a reference to, so `window.parent.modelContextClient` or `window.opener.modelContextClient`. `exposedTo` would still decide which tools a consumer sees. The same shape would extend to workers, which could register tools on their own global, with the page reaching them through `new Worker(…).modelContextClient` or the service worker controller. Mozilla’s Benjamin VanderSloot agreed with “the bulk of the proposal” while noting that openers increase the attack surface.
+Issue #227 proposed a different split in October 2026. `document.modelContext` would keep only the provider side, and the consumer side would move to a `ModelContextClient` on any window the caller holds a reference to, reaching beyond one tab’s frame tree and extending to workers.[^ch07-22] December chose a neighbouring split instead. The provider side moved to `window.toolManager`, execution moved onto the `Tool` object, and discovery stayed where it was, on `document.modelContext`, inside the top-level frame tree. There is no `ModelContextClient`, no `getTools()` on `Window`, no `ToolObserver` and no worker registration in current spec text. Those remain explainer material (Appendix F). The three gates, `origin` and `source`, the name-only errors and the advice in this chapter all carried over unchanged, which is why this chapter needed new homes rather than a new argument.
 
-Nothing of this is in the draft. If it lands, Listing 7.5 would call `getTools()` on a client object instead of `document.modelContext`, and discovery would reach beyond one tab’s frame tree. The three gates, `origin` and `source`, the name-only errors and the advice in this chapter would all carry over. That worker idea is close to Jake Archibald’s “general way to call functions in other environments.” Pull request #375 is the explainer that writes this direction down. It was open on 23 November 2026 and is not the API in this chapter (Appendix F).
-
-> **Still in flux:** Three open items could still change this chapter’s API surface: #236 (reposition WebMCP as a general cross-environment call mechanism, and possibly a second permissions policy),[^ch07-1] #227 (discovery across the browsing context group, with the `ModelContextClient` proposal),[^ch07-22] and #317 (let the host decide which frames may expose and use tools, and possibly allow `*` in `exposedTo`).[^ch07-12] Those three were still open on 2 November 2026, and #236’s explainer, pull request #375, was still open on 23 November 2026. The `Tool` interface is no longer in that list. Pull request #348 merged on 19 November 2026.[^ch07-31]
+> **Still in flux:** Three open items could still change this chapter’s API surface: #236 (how far generic tool calling goes, and possibly a second permissions policy),[^ch07-1] #227 (discovery across the browsing context group),[^ch07-22] and #317 (let the host decide which frames may expose and use tools, and possibly allow `*` in `exposedTo`).[^ch07-12] The first part of #236 landed in December 2026. The rest was still open in the sources checked on 23 December. The `Tool` interface is no longer in that list. Pull request #348 merged on 19 November 2026.[^ch07-31][^ch07-dec]
 
 ## The Helpdesk Widget so far
 
-The demos repository folder `chapters/07-frames-origins-agents/` contains everything in this chapter as runnable code. `npm start` serves Ledgerly on `http://localhost:47101` and Supportly on `http://127.0.0.1:47102`, two different origins that are both potentially trustworthy, and rewrites the production origins in the listings to those local ones as it serves them. The files themselves matched the listings on that date. Listing 7.9 has since grown a `source`/`window` fallback for Chrome 160 (Appendix E). That fallback was not part of the 2 November run. On Chromium 156 it still selects the same tools, because `source` is absent and `window` is the member the tests compared. A few small files that the book doesn’t print fill the gaps: the widget’s page and its in-memory helpdesk backend, the confirmation card, Ledgerly’s assistant wiring and its rule-based planner, and a dev-only `document.modelContext` mock. The folder’s README maps every file to its listing.
+The demos repository folder `chapters/07-frames-origins-agents/` contains everything in this chapter as code. `npm start` serves Ledgerly on `http://localhost:47101` and Supportly on `http://127.0.0.1:47102`, two different origins that are both potentially trustworthy, and rewrites the production origins in the listings to those local ones as it serves them. The files matched the listings as first written. Listing 7.9 then grew a `source`/`window` fallback for Chrome 160 (Appendix E), and this December update changed Listings 7.3, 7.4, 7.6, 7.7 and 7.9 to the dual shape. None of those later edits was part of the 2 November run, and the demos must be brought back into sync before the next run can be claimed. A few small files that the book doesn’t print fill the gaps: the widget’s page and its in-memory helpdesk backend, the confirmation card, Ledgerly’s assistant wiring and its rule-based planner, and a dev-only `document.modelContext` mock. The folder’s README maps every file to its listing.
 
-`npm test` runs 30 checks: syntax checks for every script and the manifest, a unit test of the agent loop against the mock, 17 behavioural tests in Chromium 156 with WebMCP enabled across the two origins (Tables 7.1 and 7.3 come from them), and one test that loads Listings 7.8 to 7.10 as an unpacked extension in full Chromium. All 30 passed on 2 November 2026.
+`npm test` ran 30 checks: syntax checks for every script and the manifest, a unit test of the agent loop against the mock, 17 behavioural tests in Chromium 156 with WebMCP enabled across the two origins (Tables 7.1 and 7.3 come from them), and one test that loads Listings 7.8 to 7.10 as an unpacked extension in full Chromium. All 30 passed on 2 November 2026. That is a historical result for the flat shape on Chromium 156, not a verification of the December listings.
 
 Chapter 11 returns to the widget to ask how its tools should be designed and described, Chapter 12 uses it to model cross-origin threats, and Chapter 14 tests it.
 
 ## Chapter summary
 
-- A page is a tree of documents, each with its own `ModelContext`. The browser agent observes the tools of every frame, labelled by origin. In-page agents use `getTools()` and `executeTool()` and are bound by the same-origin rules below.
+- A page is a tree of documents, each with its own `ModelContext` and, in spec text, its own `ToolManager`. The browser agent observes the model-facing tools of every frame, labelled by origin, and never sees a generic tool registered without `naturalLanguageProperties`. In-page agents discover with `getTools()` on `document.modelContext` in both shapes, execute with `executeTool()` in Chrome’s trial shape or `tool.execute()` in spec text, and are bound by the same-origin rules below. The same gates govern one document calling another document’s generic tool.
 - **Gate 1, delegation.** The `tools` Permissions Policy defaults to `'self'`. Cross-origin iframes need `allow="tools"`, and the `Permissions-Policy` header sets the ceiling for the whole page: `tools=(self "https://widget.supportly.example")` limits delegation to one vendor, and `tools=()` turns WebMCP off for the page and every frame. A blocked call rejects with `NotAllowedError`, while `'modelContext' in document` stays `true`, so catch the error.
-- **Gate 2, exposure.** `registerTool(tool, { exposedTo })` lists the origins that may see and call a tool. Same-origin callers always can. Non-secure origins reject with `SecurityError`, and there is no wildcard.
+- **Gate 2, exposure.** `registerTool(tool, { exposedTo })` lists the origins that may see and call a tool, on either registration home. `exposedTo` defaults to `[]`. Same-origin callers always can. Non-secure origins reject with `SecurityError`, and there is no wildcard.
 - **Gate 3, request.** `getTools({ fromOrigins })` lists the origins the caller wants tools from. Gates 2 and 3 fail silently: a missing tool just isn’t in the list.
 - Since 27 October 2026 the specification explains the model in §6.3.4, “Interaction with the Same-Origin Policy”: three independent gates, two-sided opt-in against both unauthorized actuation and tool-list pollution, and residual risks that remain after both sides agree.
-- `getTools()` covers the whole top-level frame tree, sorted by name, and each `Tool` carries `source` and `origin` (`window` before Chrome 160). Key tools by origin and name, because names are unique only per document. `toolchange` tells you to re-read the list, not what changed. Pass the object `getTools()` returned to `executeTool()`. Do not rebuild it.
-- `executeTool()` returns a string, passes cancellation through to the target (`toolcancel`), and lets only an exception name cross origins. The 23 November draft uses one `NotFoundError` when the tool’s id is gone and when the tool is not exposed to the caller. The 27 October draft used that name for a forged name or origin. Chromium 156 uses `UnknownError` for those cases and for thrown errors, navigations and removed frames, because it still follows the draft as it was before 8 October 2026.
+- `getTools()` covers the whole top-level frame tree, sorted by name, and each `Tool` carries `source` and `origin` (`window` before Chrome 160). A generic tool arrives with an empty description and `null` schemas. Filter it out of a model-facing catalog. Key tools by origin and name, because names are unique only per document. `toolchange`, still on `document.modelContext`, tells you to re-read the list, not what changed. Keep the object `getTools()` returned. Do not rebuild it.
+- Execution returns a string in both current shapes, passes cancellation through to the target (`toolcancel`, on `ModelContext` in Chrome and on `ToolManager` in spec text), and lets only an exception name cross origins. Current spec text uses one `NotFoundError` when the tool’s id is gone and when the tool is not exposed to the caller. Chromium 156 used `UnknownError` for those cases and for thrown errors, navigations and removed frames, because it still followed the draft as it was before 8 October 2026 (*tested*).
 - Extensions can use the page API from content scripts, in every frame (tested with the testing flag). A content script counts as same-origin with its frame, so it sees tools whatever their `exposedTo`. `exposedTo` limits web origins, not installed software.
-- Still open: a dedicated WebExtensions API (#74), discovery beyond one tab and a separate consumer object (#227), host control and possibly a second policy (#317, #236), and whether WebMCP becomes a general cross-environment call mechanism (pull request #375, Appendix F). The `Tool` interface (#348) merged on 19 November 2026.
+- Still open: a dedicated WebExtensions API (#74), discovery beyond one tab (#227), host control and possibly a second policy (#317, #236), workers, and how far generic tool calling goes beyond the part that landed in December 2026 (Appendix F). The `Tool` interface (#348) merged on 19 November 2026, registration moved to `window.toolManager` in spec text on 14 December, and execution moved to `tool.execute()` on 18 December. Chrome 159 and 160 still run the flat shape, and no `toolManager` build was verified for this edition.
 
 Chapter 8 turns from JavaScript to HTML: the declarative API, which lets a form become a tool.
 
@@ -674,3 +732,4 @@ Chapter 8 turns from JavaScript to HTML: the declarative API, which lets a form 
 [^ch07-30]: webmachinelearning/webmcp pull request #339, “Replace UnknownError with specific DOMException types.” (merged 8 October 2026 as commit b206dae). <https://github.com/webmachinelearning/webmcp/pull/339>
 [^ch07-31]: Dominic Farolino, “Introduce the `Tool` interface”, webmachinelearning/webmcp pull request #348 (opened 15 October 2026, merged 19 November 2026). Issue #349, “Allow `executeTool()` to execute tools registered by opaque-origin documents”, is still marked unresolved in the 23 November 2026 `executeTool()` steps. <https://github.com/webmachinelearning/webmcp/pull/348>
 [^ch07-32]: Compatibility of `Tool` with `JSON.stringify`, object spread and `structuredClone`, and the Chrome 160.0.8173.0 rollout: see Appendix E and its notes.
+[^ch07-dec]: December 2026 actualization, checked 23 December 2026. WebMCP specification text through pull request #429 (22 December 2026), including pull request #404 (4 December 2026, `exposedTo = []`), pull request #416 (14 December 2026, `window.toolManager.registerTool()`, `waitForToolsUntil()`, `toolactivated` and `toolcancel` on `ToolManager`, `naturalLanguageProperties` optional as a whole after pull request #417 on 16 December, generic tools not exposed to the browser agent) and pull request #420 (18 December 2026, `tool.execute(input, options)`, `Promise<DOMString>`, `ModelContext` left with `getTools()` and `ontoolchange`) <https://webmachinelearning.github.io/webmcp/> <https://github.com/webmachinelearning/webmcp/pull/416> <https://github.com/webmachinelearning/webmcp/pull/420>. Chrome for Developers, “Imperative API” (updated 26 November 2026) and “WebMCP API updates” (updated 14 December 2026) for the flat Chrome 159 and 160 shape <https://developer.chrome.com/docs/ai/webmcp/imperative-api> <https://developer.chrome.com/docs/ai/webmcp/updates>. The `tools` Permissions Policy name is unchanged in spec text. The `user-agent-tools` rename remains explainer material. Mozilla’s move to positive on 16 December 2026 is December reporting tied to generic tool calling. This chapter's suite was re-run on Chromium 156 on 23 December 2026 and all 31 checks passed. No Chrome 159, Chrome 160 or `toolManager` build was run. The Chromium 156 results keep their October and November 2026 dates, with the December re-run recorded here.

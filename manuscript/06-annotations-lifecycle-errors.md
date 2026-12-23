@@ -13,9 +13,9 @@ The examples leave the restaurant for the shop. Trailhead, the Norwegian outdoor
 
 The order is simple. First the four annotation hints. Then the life of a single call, including the awkward case where the page navigates away in the middle of it. Then cancellation and long-running work, then the platform errors and how they differ from the errors your tool reports itself, and finally the `toolchange` event.
 
-Everything here was checked against the WebMCP Draft Community Group Report dated 27 October 2026. It is still a Community Group draft, not a W3C standard.[^ch06-2] The API surface this chapter covers didn’t change between the 15 October draft that the first edition used and the 27 October one. What changed around it is guidance and open proposals, and you will find both below. Chrome’s developer documentation and the open issues in the `webmachinelearning/webmcp` repository were re-read on 2 November 2026.
+Everything here was first checked against the WebMCP Draft Community Group Report dated 27 October 2026. It is still a Community Group draft, not a W3C standard.[^ch06-2] December 2026 then moved the homes without changing the hints. In current spec text, read on 23 December through pull request #429 (22 December), annotations sit inside `naturalLanguageProperties`, `toolactivated` and `toolcancel` fire on `window.toolManager`, and execution is `tool.execute()`. Chrome 159 stable and Chrome 160 early stable keep the flat dictionary, annotations at the top level, both events on `document.modelContext`, and `document.modelContext.executeTool()`. The listings in this chapter show the flat form you write. Register them through the helper in Listing 5.3, which nests the annotations for the spec shape. A generic spec-shape tool, registered without `naturalLanguageProperties`, has no annotations and is not exposed to the browser agent at all, so nothing in this chapter applies to it until a model can see it.[^ch06-dec]
 
-Like Chapter 5, this chapter also reports what Chromium actually does. Every behaviour marked *observed* was measured in Chromium 156.0.8078.4 with the `WebMCPTesting` feature enabled (the switch behind `chrome://flags/#enable-webmcp-testing`), using the test suite in the book’s demos repository. I ran it first on 14 and 15 October 2026 and again on 2 November 2026, with the same results.[^ch06-3] Chrome 156 has been the stable channel since 20 October 2026, and the build I tested is an early 156 build. I haven’t tested 157 or later. Where the draft and Chromium disagree, you get both.
+Like Chapter 5, this chapter also reports what Chromium actually does. Every behaviour marked *observed* was measured in Chromium 156.0.8078.4 with the `WebMCPTesting` feature enabled (the switch behind `chrome://flags/#enable-webmcp-testing`), using the test suite in the book’s demos repository. I ran it first on 14 and 15 October 2026 and again on 2 November 2026, with the same results.[^ch06-3] Those observations are historical. The suite was re-run on Chromium 156 on 23 December 2026, and all 73 checks passed again. I have not tested Chrome 159, Chrome 160 or any `window.toolManager` build for this edition. Where Chrome’s trial shape and current spec text disagree, you get both.
 
 All the code lives in `chapters/06-annotations-lifecycle-errors/` in the demos repository, and the listing labels below give paths inside that folder.
 
@@ -23,15 +23,18 @@ All the code lives in `chapters/06-annotations-lifecycle-errors/` in the demos r
 
 ### What the spec defines
 
-Annotations live in their own dictionary, separate from the rest of the tool definition. They moved out of `ModelContextTool` into a separate `ToolAnnotations` object in July 2026, “in preparation for `getTools()`”, which hands them back to in-page callers.[^ch06-4] Listing 6.1 shows the shape.
+Annotations live in their own dictionary, separate from the rest of the tool definition. They moved out of the tool dictionary into a separate `ToolAnnotations` object in July 2026, “in preparation for `getTools()`”, which hands them back to in-page callers.[^ch06-4] December moved that dictionary one level down in spec text, inside `naturalLanguageProperties`, next to the description and the schemas it qualifies. The four members did not change. Listing 6.1 shows both placements.
 
-**Listing 6.1** `ToolAnnotations` — from the specification’s IDL (27 October 2026 draft, excerpt)
+**Listing 6.1** `ToolAnnotations` — from the specification’s IDL (spec text through pull request #429, 22 December 2026, excerpt)
 
 ```webidl
-dictionary ModelContextTool {
-  // name, title, description, inputSchema, execute: see Listing 5.2
+dictionary NaturalLanguageProperties {
+  // title, description, inputSchema, outputSchema: see Listing 5.2
   ToolAnnotations annotations;
 };
+
+// Chrome's flat trial shape puts the same member at the top level:
+// dictionary ModelContextTool { /* … */ ToolAnnotations annotations; };
 
 dictionary ToolAnnotations {
   boolean readOnlyHint = false;
@@ -58,7 +61,7 @@ Annotations are information you give the agent. They are not protection. A tool 
 
 Two details are worth knowing before you write any. First, `ToolAnnotations` is a Web IDL dictionary, so members the browser doesn’t know are silently dropped. A misspelt `readonlyHint` (lower-case *o*) isn’t an error. It simply never arrives, and the hint stays `false`. In Chromium 156, registering a tool with an invented `madeUpHint: true` succeeded, and `getTools()` reported only the four real members (*observed*).[^ch06-3]
 
-Second, leaving `annotations` out isn’t quite the same as passing an object full of `false` values, at least not for an in-page caller. A tool registered without `annotations` came back from Chromium’s `getTools()` with no `annotations` member at all. A tool with any annotations came back with all four members, defaults filled in (*observed*).[^ch06-3] Chrome’s guide shows the same filled-in object in its `getTools()` example.[^ch06-7] Code that reads hints, such as an in-page agent (Chapter 7) or a test harness (Chapter 14), should treat a missing `annotations` member as “all false”. And “all false” is not a promise either. An open pull request, #358, would add exactly that sentence to the spec: a hint a tool leaves out is not an assurance.[^ch06-13]
+Second, leaving `annotations` out isn’t quite the same as passing an object full of `false` values, at least not for an in-page caller. A tool registered without `annotations` came back from Chromium 156 `getTools()` with no `annotations` member at all. A tool with any annotations came back with all four members, defaults filled in (*observed*, October and November 2026).[^ch06-3] Since the `Tool` interface landed, a missing annotations object reads as `null` instead (Appendix E), and a generic tool reads as `null` too, with an empty description and `null` schemas. Chrome’s guide shows the filled-in object in its `getTools()` example.[^ch06-7] Code that reads hints, such as an in-page agent (Chapter 7) or a test harness (Chapter 14), should treat a missing or `null` `annotations` member as “all false”, and should skip a tool with no description when it is building a model-facing catalog. And “all false” is not a promise either. An open pull request, #358, would add exactly that sentence to the spec: a hint a tool leaves out is not an assurance.[^ch06-13]
 
 ### Choosing hints for Trailhead
 
@@ -241,10 +244,10 @@ Chapter 5 described the call from the point of view of your `execute` callback. 
 
 The draft’s algorithms define the steps.[^ch06-14]
 
-1. **The call arrives.** Internally, the arguments travel as a JSON string. A browser agent sends them through whatever channel the browser uses. An in-page caller uses `executeTool()`, which Chapter 7 covers: you pass it an object, and it serializes the input for you (Chrome deprecated passing a JSON string as the input in Chrome 155) and accepts an optional `signal`. If that signal is already aborted, the call is rejected immediately and your tool never runs.[^ch06-15][^ch06-7]
+1. **The call arrives.** Internally, the arguments travel as a JSON string. A browser agent sends them through whatever channel the browser uses. An in-page caller uses `executeTool()` in Chrome’s trial shape or `tool.execute()` in spec text, which Chapter 7 covers. You pass an object, and the browser serializes the input for you (Chrome deprecated passing a JSON string as the input in Chrome 155) and accepts an optional `signal`. Since 8 December 2026 an input that serializes to a non-object rejects with `TypeError` before the call, arrays accepted (pull request #410). If the signal is already aborted, the call is rejected immediately and your tool never runs.[^ch06-15][^ch06-7][^ch06-dec]
 2. **The browser finds the tool.** It looks the name up in the target document’s tool map. If the tool isn’t there, perhaps because it was unregistered after the agent last looked, the call fails with *tool not found*.[^ch06-14]
 3. **The arguments are parsed.** The JSON string is parsed into a fresh object. If parsing fails or the result isn’t an object, the call fails with *invalid input*, and again your code never runs.[^ch06-14]
-4. **The call is activated.** The browser fires `toolactivated` at your `ModelContext`, with the tool’s name, and creates a new `AbortController` for this call alone.[^ch06-14]
+4. **The call is activated.** The browser fires `toolactivated` with the tool’s name, at your `ModelContext` in Chrome’s trial shape and at your `ToolManager` in spec text, and creates a new `AbortController` for this call alone.[^ch06-14][^ch06-dec]
 5. **Your callback runs.** `execute(input, { signal })` runs on the page’s main thread. It may return a value or a promise.
 6. **The result is serialized.** A fulfilled value goes through JSON serialization. A rejection becomes *tool rejected*, and a value that can’t be serialized becomes *unserializable result*.[^ch06-14]
 7. **The caller gets the result.** The resulting string goes back to the caller.
@@ -253,13 +256,13 @@ At any point after step 1 the call can also be *cancelled* (that is the Cancella
 
 Two findings from testing add detail to these steps.
 
-**Chromium fires `toolactivated` after your callback starts.** The draft fires the event first and then invokes `execute`.[^ch06-14] In Chromium 156 it was the other way round: `execute` ran first, and the event arrived afterwards (*observed*).[^ch06-3] This is a known difference. Issue #332, opened on 1 October 2026, notes that Chromium dispatches the event after invoking the callback “so that listeners see the tool’s effects”, that the web-platform-tests expect that order, and proposes changing the spec to match. On 2 November it was still open, with no decision recorded.[^ch06-16] Don’t write code that depends on either order.
+**Chromium fires `toolactivated` after your callback starts.** The October draft fired the event first and then invoked `execute`.[^ch06-14] In Chromium 156 it was the other way round: `execute` ran first, and the event arrived afterwards (*observed*, October and November 2026).[^ch06-3] Issue #332, opened on 1 October 2026, noted that Chromium dispatches the event after invoking the callback “so that listeners see the tool’s effects”, that the web-platform-tests expect that order, and proposed changing the spec to match. A spec change on 9 November 2026 (pull request #371) then moved the firing to after invoking `execute`, so spec text and Chromium now agree on the order, on different event homes. Don’t write code that depends on the order anyway. A synchronous tool can still finish before a listener runs.[^ch06-16][^ch06-dec]
 
 **Calls run concurrently.** Two calls to the same tool, started together, interleaved: both started before either finished (*observed*).[^ch06-3] The draft doesn’t forbid this, and issue #47, open since November 2025, asks whether it should be allowed at all.[^ch06-17] Write tools that are safe to run twice at once, or serialize them yourself with a queue.
 
 ### Watching the lifecycle from the page
 
-The page can observe two moments of each call through events on `document.modelContext`: `toolactivated` when a call begins and `toolcancel` when one is cancelled. Both are simple events with a `toolName` attribute.[^ch06-18] They were specified in August 2026.[^ch06-19] Listing 6.5 uses them for a small activity log, Trailhead’s “agent activity” panel.
+The page can observe two moments of each call through events: `toolactivated` when a call begins and `toolcancel` when one is cancelled. Both are simple events with a `toolName` attribute.[^ch06-18] They were specified in August 2026, moved from `window` to `document.modelContext` in Chrome 156, and moved again in spec text on 14 December 2026, to `window.toolManager`.[^ch06-19][^ch06-dec] Listing 6.5 picks the home the build uses, the same preference as the registration helper, and uses the events for a small activity log, Trailhead’s “agent activity” panel.
 
 **Listing 6.5** `trailhead/tool-lifecycle.js` — lifecycle events and a wrapper for the moment they don’t cover
 
@@ -269,11 +272,15 @@ import { activityLog, agentBanner } from './ui.js';
 // Page-wide observers. They see every tool on this document, including ones
 // registered by other modules, but only two moments of each call.
 export function watchToolLifecycle({ signal }) {
-  const mc = document.modelContext;
-  mc.addEventListener('toolactivated', (e) => {                       // ①
+  // Spec text fires these on window.toolManager. Chrome's trial shape
+  // fires them on document.modelContext. Listen where registration lives.
+  const target = window.toolManager?.registerTool
+    ? window.toolManager
+    : document.modelContext;
+  target.addEventListener('toolactivated', (e) => {                   // ①
     activityLog.add(`▶ ${e.toolName}`);
   }, { signal });
-  mc.addEventListener('toolcancel', (e) => {                          // ②
+  target.addEventListener('toolcancel', (e) => {                      // ②
     activityLog.add(`■ ${e.toolName} cancelled`);
   }, { signal });
 }
@@ -302,7 +309,7 @@ Why not reconstruct “finished” from the events? It is tempting to start a ba
 
 What happens if a tool makes its own page navigate away? This is a real case — Chrome’s overview names “navigation tools” as one kind of imperative tool, and the explainer’s print-shop example has a tool that sends the browser to a checkout page.[^ch06-21]
 
-The draft handles it in its unloading cleanup steps. When the *target* document (the one that registered the tool) unloads with a call still pending, the call completes with *target document unloaded*, which the caller sees as `AbortError`.[^ch06-22] Chrome’s Imperative API guide describes something else for in-page callers: `executeTool()` returns “the result of the tool execution, or `null` when a navigation is triggered.”[^ch06-7]
+The draft handles it in its unloading cleanup steps. When the *target* document (the one that registered the tool) unloads with a call still pending, the call completes with *target document unloaded*, which the caller sees as `AbortError`.[^ch06-22] December added a narrower version of the same idea. If serializing a result runs script that makes the document inactive, the result is dropped (pull request #429, 22 December 2026).[^ch06-dec] Chrome’s Imperative API guide describes something else for in-page callers: `executeTool()` returns “the result of the tool execution, or `null` when a navigation is triggered.”[^ch06-7]
 
 I tested both descriptions with a tool registered in a same-origin iframe that navigates that iframe while its call is pending. Chromium 156 rejected the call with `UnknownError`. Not `null`, and not `AbortError` either. The same happened when the navigation came from submitting a form (*observed*).[^ch06-3] A tool that started the navigation but *returned its result first*, synchronously, before the document unloaded, delivered that result normally. A same-document navigation with `history.pushState()` didn’t disturb the call at all (*observed*).[^ch06-3]
 
@@ -322,7 +329,7 @@ The opposite case, where the *caller* goes away, is better defined. If the docum
 
 There are two `AbortSignal`s in a WebMCP call, and keeping them apart is most of what there is to understand.
 
-- The **caller’s signal** belongs to whoever made the call. An in-page caller passes it to `executeTool()`, and a browser agent uses its own internal equivalent. Aborting it means “I no longer want the result.”
+- The **caller’s signal** belongs to whoever made the call. An in-page caller passes it to `executeTool()` or `tool.execute()`, and a browser agent uses its own internal equivalent. Aborting it means “I no longer want the result.”
 - The **tool’s signal** is the one your `execute` receives. The browser creates a new `AbortController` for every call and gives you its signal.[^ch06-14] It aborts when the call is cancelled.
 
 The draft connects them with abort steps. When the caller’s signal aborts, the caller’s promise is rejected straight away with the signal’s abort reason. *Then*, in parallel, the browser runs “cancel a pending tool execution”: it removes the call from its bookkeeping, queues a task on the target page that aborts the tool’s signal, and fires `toolcancel`.[^ch06-15][^ch06-25] Figure 6.3 shows the consequence. The two sides learn about the cancellation at different times.
@@ -432,14 +439,14 @@ The draft keeps a short table of *tool execution errors*, the failures the platf
 | Tool execution error | When | Draft exception | Chromium 156 (observed) |
 |---|---|---|---|
 | tool not found | The tool isn’t registered in the target document | `NotFoundError` | `UnknownError` |
-| invalid input | The arguments can’t be parsed into an object | `DataError` | `TypeError`, thrown by `executeTool()` before the call is made |
+| invalid input | The arguments can’t be parsed into an object, or serialize to a non-object | `DataError` in the October draft, `TypeError` up front since pull request #410 (8 December 2026), arrays accepted | `TypeError`, thrown by `executeTool()` before the call is made |
 | tool rejected | `execute` threw or returned a rejected promise | `OperationError` | `UnknownError` |
 | unserializable result | The result can’t be turned into JSON (a `BigInt`, a cycle) | `OperationError` | `UnknownError` |
 | — | `execute` returned `undefined` | `OperationError` (unserializable result), though issue #361 proposes the string `"null"` | Resolves with the string `"undefined"` |
 | target document unloaded | The tool’s page unloaded before the call completed | `AbortError` | `UnknownError` |
 | (cancellation) | The caller’s signal aborted | The abort reason, usually `AbortError` | `AbortError`, or the caller’s custom reason |
 
-Sources: the specification’s tool execution error table and `executeTool()` steps,[^ch06-32][^ch06-15] and Chromium 156.0.8078.4 with WebMCPTesting, tested on 14 and 15 October 2026 and re-run on 2 November 2026 with the same results.[^ch06-3]
+Sources: the specification’s tool execution error table and execution steps,[^ch06-32][^ch06-15] the December serialization change,[^ch06-dec] and Chromium 156.0.8078.4 with WebMCPTesting, tested on 14 and 15 October 2026 and re-run on 2 November 2026 with the same results.[^ch06-3] The Chromium column is a historical observation, not a claim about Chrome 159 or 160.
 
 Some notes on the table.
 
@@ -536,7 +543,7 @@ Chapter 11 returns to error design from the model’s side: how to word messages
 
 ### What fires, and when
 
-The third event on `ModelContext` is `toolchange`, a plain event with no extra attributes. The draft fires it at every document in the page’s frame tree that is allowed to use the `tools` feature and can see the tool, whenever a tool is registered or unregistered.[^ch06-34] The explainer describes it as the way to respond “when tools are added, removed, or updated dynamically.”[^ch06-24] Chrome’s guide says frames “can listen for the toolchange event on document.modelContext to be notified when the list of available tools has changed.”[^ch06-7]
+The third event is `toolchange`, a plain event with no extra attributes, and it is the one event that stayed on `ModelContext` in both shapes. The draft fires it at every document in the page’s frame tree that is allowed to use the `tools` feature and can see the tool, whenever a tool is registered or unregistered.[^ch06-34] The explainer describes it as the way to respond “when tools are added, removed, or updated dynamically.”[^ch06-24] Chrome’s guide says frames “can listen for the toolchange event on document.modelContext to be notified when the list of available tools has changed.”[^ch06-7]
 
 Two properties of the event shape how you use it.
 
@@ -593,7 +600,7 @@ The `EMPTY_CART` check inside Listing 6.3 stays, even though `checkout` is norma
 
 ### Keeping the agent informed beyond the tool list
 
-`toolchange` tells agents that the *tools* changed. It says nothing about the rest of the page: which product is on screen, what the user just typed, whether a video has ended. Issue #312, “Keeping the agent in-sync with the page’s context”, opened in September 2026, asks for a way to tell agents that the context changed and to give them the current state. It was still open on 2 November.[^ch06-36] Issue #328 asked for a signal that a page’s tools have settled after loading or after a route change. Pull request #373, merged 24 November 2026, adds `waitForToolsUntil()` for that signal (Chapter 5). It does not close #328. The 24 November draft still starts the document’s `tools ready` flag at `true`, and the issue’s note says that flag should start false until a lifecycle point the group has not chosen. #328 was still open on 27 November 2026.[^ch06-41] `toolchange` is still one event per registration and one per unregistration. Issue #374, also still open that day, asks whether a batch of changes should fire once. The draft does not coalesce them.[^ch06-42] For everything those two signals do not cover, the practical tools stay the ones in this chapter: results that describe the state they leave behind (Trailhead’s `add_to_cart` returns the cart line and total), read-only tools such as `get_cart` that let an agent look again cheaply, and a tool set that changes only when the page’s capabilities really change.
+`toolchange` tells agents that the *tools* changed. It says nothing about the rest of the page: which product is on screen, what the user just typed, whether a video has ended. Issue #312, “Keeping the agent in-sync with the page’s context”, opened in September 2026, asks for a way to tell agents that the context changed and to give them the current state. It was still open on 2 November.[^ch06-36] Issue #328 asked for a signal that a page’s tools have settled after loading or after a route change. Pull request #373, merged 24 November 2026, adds `waitForToolsUntil()` for that signal, on `document.modelContext` in Chrome 160 and on `window.toolManager` in spec text (Chapter 5). It does not close #328. The 24 November draft still starts the document’s `tools ready` flag at `true`, and the issue’s note says that flag should start false until a lifecycle point the group has not chosen. #328 was still open on 27 November 2026.[^ch06-41] `toolchange` is still one event per registration and one per unregistration. Issue #374, also still open that day, asks whether a batch of changes should fire once. The draft does not coalesce them.[^ch06-42] For everything those two signals do not cover, the practical tools stay the ones in this chapter: results that describe the state they leave behind (Trailhead’s `add_to_cart` returns the cart line and total), read-only tools such as `get_cart` that let an agent look again cheaply, and a tool set that changes only when the page’s capabilities really change.
 
 ## Trailhead so far
 
@@ -609,21 +616,21 @@ The `EMPTY_CART` check inside Listing 6.3 stays, even though `checkout` is norma
 | `checkout` | `consequentialHint` | While the cart is non-empty | Confirmed in Trailhead’s own dialog, which closes if the call is cancelled |
 | `debug_dump_cart_state` | `readOnlyHint`, `debugging` | Development builds only | Raw store dump for developer tooling |
 
-All of this runs. The chapter’s folder in the demos repository contains every listing as a file, byte-identical to the text above, plus a small Trailhead page, a fake in-memory backend and a test suite. The suite runs the same 31 scenarios twice: once against a development-only mock of `document.modelContext` that follows the draft, and once against Chromium 156 with WebMCPTesting enabled. Then a probe records Chromium’s lifecycle, cancellation and error behaviour to a JSON file. All 73 checks passed on 15 October 2026 and again on 2 November 2026, and the probe’s output is the source of every *observed* statement in this chapter.[^ch06-3] `get_product_reviews` and `debug_dump_cart_state` are new in this chapter. The other five tools are the Trailhead tools you will meet throughout the book.
+All of this ran, in the shape and on the build named here. The chapter’s folder in the demos repository contains every listing as a file, plus a small Trailhead page, a fake in-memory backend and a test suite. The suite ran the same 31 scenarios twice: once against a development-only mock of `document.modelContext`, and once against Chromium 156 with WebMCPTesting enabled. Then a probe recorded Chromium’s lifecycle, cancellation and error behaviour to a JSON file. All 73 checks passed on 15 October 2026, again on 2 November 2026, and again on 23 December 2026, and the probe’s output is the source of every *observed* statement in this chapter.[^ch06-3] The December dual-shape edits to Listings 6.1 and 6.5 ran in that December suite, in the flat shape, on Chromium 156 and against this chapter's flat mock. Their `toolManager` branch was not run in a Chrome build. A `toolManager` mock now exists in the Fjord Table demo, and Chapter 14 says what it proved. This chapter's mock still speaks only the flat shape. `get_product_reviews` and `debug_dump_cart_state` are new in this chapter. The other five tools are the Trailhead tools you will meet throughout the book.
 
 ## Chapter summary
 
-- `ToolAnnotations` has four booleans, all `false` by default: `readOnlyHint` (changes nothing), `untrustedContentHint` (output contains data the author doesn’t vouch for), `consequentialHint` (significant, real-world or irreversible effects) and `debugging` (meant for developer tooling, Chrome 156 and later). The spec defines what they mean, not what clients must do, and since 20 October 2026 it says plainly that a malicious site can omit or misrepresent them. They inform agents. They enforce nothing.
+- `ToolAnnotations` has four booleans, all `false` by default: `readOnlyHint` (changes nothing), `untrustedContentHint` (output contains data the author doesn’t vouch for), `consequentialHint` (significant, real-world or irreversible effects) and `debugging` (meant for developer tooling, Chrome 156 and later). The dictionary sits at the top level in Chrome’s flat shape and inside `naturalLanguageProperties` in spec text. A generic tool has none, because no agent sees it. The spec defines what the hints mean, not what clients must do, and since 20 October 2026 it says plainly that a malicious site can omit or misrepresent them. They inform agents. They enforce nothing.
 - Set only the hints that are true. A reversible write such as `add_to_cart` carries none. A consequential tool still confirms in the page’s own UI, against the exact snapshot it will act on. Untrusted content goes back in fields of its own. Debugging tools are best left unregistered in production. Unknown annotation members are dropped silently.
-- A call goes through lookup, argument parsing, activation (`toolactivated`, a fresh per-call `AbortController`), your callback and JSON serialization, and a platform failure can end it at each step. Chromium fires `toolactivated` after `execute` starts, the reverse of the draft (issue #332), and runs concurrent calls in parallel.
-- There is no “finished” event. Use `toolactivated` and `toolcancel` for page-wide logging, and wrap `execute` when the page needs to know that a call has settled.
+- A call goes through lookup, argument parsing, activation (`toolactivated`, a fresh per-call `AbortController`), your callback and JSON serialization, and a platform failure can end it at each step. Chromium 156 fired `toolactivated` after `execute` started, the reverse of the October draft. Spec text moved to that order on 9 November 2026. Concurrent calls run in parallel.
+- There is no “finished” event. Use `toolactivated` and `toolcancel` for page-wide logging, listening on `window.toolManager` in the spec shape and on `document.modelContext` in Chrome’s trial shape, and wrap `execute` when the page needs to know that a call has settled. `toolchange` stays on `document.modelContext` in both.
 - Navigation mid-call is unsettled: the draft says `AbortError`, Chrome’s guide says `null`, and Chromium 156 produced `UnknownError` when the target document unloaded. Return your result before you navigate.
 - Cancellation has two signals. The caller’s promise rejects immediately, the tool’s signal aborts a task later, `toolcancel` fires, and the tool keeps running until it checks. `AbortError` means the caller stopped waiting, not that nothing happened. Check the signal right before every side effect (your commit point), re-read state before retrying a write, and use an idempotency key where a duplicate would hurt.
 - Unregistering doesn’t cancel a call in flight (Chrome 153 and later). Long-running tools combine the caller’s signal with their own deadline (`AbortSignal.any()`, `AbortSignal.timeout()`) and return partial results when the deadline, not the caller, ends the work.
-- The draft’s platform errors are `NotFoundError`, `DataError`, `OperationError` and `AbortError`. Chromium 156 reports most of them as `UnknownError` and rejects non-object input with `TypeError`. Only the name crosses to the caller. Report everything an agent can act on as a value with a stable `code` and a helpful `message`, throw only for bugs and cancellation, and return a value on every path (how `undefined` is serialized is under discussion in issue #361).
-- `toolchange` fires once per registration or unregistration and carries no details. Register statically by default and all at once, change the tool set only on real state transitions, and keep defensive checks inside the tools anyway. `waitForToolsUntil()` tells a browser agent that an asynchronous batch is not finished. It does not replace `toolchange`, and `getTools()` does not wait for it (Chapter 5).
+- The draft’s platform errors are `NotFoundError`, `DataError`, `OperationError` and `AbortError`, with a `TypeError` up front since 8 December 2026 for a schema or input that serializes to a non-object. Chromium 156 reported most of them as `UnknownError` and rejected non-object input with `TypeError`. Only the name crosses to the caller. Report everything an agent can act on as a value with a stable `code` and a helpful `message`, throw only for bugs and cancellation, and return a value on every path (how `undefined` is serialized is under discussion in issue #361).
+- `toolchange` fires once per registration or unregistration and carries no details. Register statically by default and all at once, change the tool set only on real state transitions, and keep defensive checks inside the tools anyway. `waitForToolsUntil()` tells a browser agent that an asynchronous batch is not finished, from either of its two homes. It does not replace `toolchange`, and `getTools()` does not wait for it (Chapter 5).
 
-Chapter 7 takes WebMCP beyond the top-level page: the `tools` Permissions Policy, `exposedTo` and `fromOrigins`, and the `getTools()` and `executeTool()` calls that this chapter’s tests used to play the agent. The Helpdesk Widget, a third-party support widget embedded in another company’s dashboard, shows why cross-origin tools need consent from both sides.
+Chapter 7 takes WebMCP beyond the top-level page: the `tools` Permissions Policy, `exposedTo` and `fromOrigins`, and the `getTools()` discovery and dual-shape execution calls that this chapter’s tests used to play the agent. The Helpdesk Widget, a third-party support widget embedded in another company’s dashboard, shows why cross-origin tools need consent from both sides.
 
 ## Notes
 
@@ -669,3 +676,4 @@ Chapter 7 takes WebMCP beyond the top-level page: the `tools` Permissions Policy
 [^ch06-40]: WebMCP specification, 27 October 2026, §6.2 “Agent Baseline Capabilities”, text added by pull request #334 (merged 20 October 2026). <https://webmachinelearning.github.io/webmcp/#agent-baseline-capabilities>
 [^ch06-41]: webmachinelearning/webmcp issue #328, “Signaling tool stability to agents” (still open on 27 November 2026). Pull request #373, merged 24 November 2026, adds `waitForToolsUntil()`. The 24 November draft’s inline issue on #328 still says `tools ready` should start false, and that the lifecycle point is unresolved. <https://github.com/webmachinelearning/webmcp/issues/328> <https://github.com/webmachinelearning/webmcp/pull/373>
 [^ch06-42]: webmachinelearning/webmcp issue #374, “Batch toolChange notifications for tool registry changes” (opened 4 November 2026, still open on 27 November 2026). <https://github.com/webmachinelearning/webmcp/issues/374>
+[^ch06-dec]: December 2026 actualization, checked 23 December 2026. WebMCP specification text through pull request #429 (22 December 2026), including pull request #371 (9 November 2026, `toolactivated` fires after invoking `execute`), pull request #410 (8 December 2026, non-object serialization rejects with `TypeError`, arrays accepted), pull request #416 (14 December 2026, registration, `waitForToolsUntil()`, `toolactivated` and `toolcancel` move to `window.toolManager`, annotations nest inside `naturalLanguageProperties`) and pull request #420 (18 December 2026, `tool.execute()`) <https://webmachinelearning.github.io/webmcp/> <https://github.com/webmachinelearning/webmcp/pull/416> <https://github.com/webmachinelearning/webmcp/pull/429>. Chrome for Developers, “WebMCP API updates” (updated 14 December 2026) and “Imperative API” (updated 26 November 2026) for the flat Chrome 159 and 160 shape, with both events on `document.modelContext` <https://developer.chrome.com/docs/ai/webmcp/updates> <https://developer.chrome.com/docs/ai/webmcp/imperative-api>. This chapter's suite was re-run on Chromium 156 on 23 December 2026 and all 73 checks passed. No Chrome 159, Chrome 160 or `toolManager` build was run. The Chromium 156 observations keep their October and November 2026 dates, with the December re-run recorded here.

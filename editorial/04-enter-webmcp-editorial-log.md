@@ -46,3 +46,13 @@ Ingrid is now “a guest” / “the guest”, the same treatment as Lars. The W
 ## Pass: waitForToolsUntil (27 November 2026)
 
 Chapter 4 gains one sentence: the 24 November 2026 draft adds `waitForToolsUntil()` while registration is still running. No new listing. Sources and the listing ledger: `editorial/fidelity-ledger-wait-for-tools-until.md`.
+
+## December 2026 actualization (23 December 2026)
+
+Two-shape introduction and December status (159/160, Mozilla positive 16 Dec, hedged origin-trial extension). Listing 4.2 execution feature-detects `tool.execute()` vs `executeTool()`. Note `ch04-dec` added. Chromium 156 observations kept dated.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.
+
+## Verification hedge update (23 December 2026)
+
+Hedges updated after the 23 December 2026 verification runs. The `window.toolManager` not-verified hedge stays, with the mock coverage named next to it. Probes re-ran on Chromium 156 that day. Not re-run on Chrome 159 or 160. Origin-trial extension and JavaScript-value return hedges unchanged. Shared evidence: `editorial/fidelity-ledger-dec-2026.md` and `VALIDATION.md`.

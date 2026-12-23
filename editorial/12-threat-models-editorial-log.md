@@ -39,3 +39,9 @@ Register override: professional developer book. Blog scaffolding and named ficti
 - Flags (gaps, unsupported claims, likely factual problems). Write "None" if none.
   - The frequency claim in “the most common real-world WebMCP bug” was the author’s bet. It is now “an easy WebMCP bug to ship”, supported only by the demonstration in the same paragraph.
   - `python3 /tmp/check_fidelity.py` prints one missing quote, the same quote it prints against `HEAD`. The span runs from the prose after one `allow="tools"` through Listing 12.4’s fence to the next `allow="tools"`. All 85 baseline quote strings are present once fences are removed. Fences (7), the table (1), figures (2), and footnotes (45) hash-match the baseline. The fence was not edited.
+
+## December 2026 actualization (23 December 2026)
+
+`naturalLanguageProperties` as prompt surface, generic tool not agent-exposed and not private, annotations nested and untrusted, `exposedTo = []`, charter review. Note `ch12-dec` added.
+
+Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.

@@ -1,12 +1,14 @@
-# Appendix D: Migration Notes: navigator.modelContext and provideContext() to document.modelContext
+# Appendix D: Migration Notes: navigator.modelContext to document.modelContext to window.toolManager
 
 > *“WebMCP is currently focused on the imperative `document.modelContext.registerTool()` API described above, which is what the specification defines.”*
 >
 > — WebMCP README, November 2026[^appd-1]
+>
+> That sentence was true in November. In December 2026 the draft moved registration to `window.toolManager` while Chrome kept the flat shape, so this appendix now covers three eras.[^appd-dec]
 
-If you wrote WebMCP code in the first half of 2026, or you’re reading a tutorial from back then, it probably starts with `navigator.modelContext.provideContext({ tools: [...] })`. None of that runs in a current browser. This appendix shows what changed, when, and how to port the code, using the same Fjord Table tools in both shapes. Chapter 5 tells the story behind the two big changes. This appendix is the practical checklist, and since this edition it also covers the shorter step from the book’s first edition (October 2026) to today, plus the proposals that could make you port again.
+If you wrote WebMCP code in the first half of 2026, or you’re reading a tutorial from back then, it probably starts with `navigator.modelContext.provideContext({ tools: [...] })`. None of that runs in a current browser. This appendix shows what changed, when, and how to port the code, using the same Fjord Table tools in both shapes. Chapter 5 tells the story behind the two big changes. This appendix is the practical checklist, and since this edition it also covers the shorter step from the book’s first edition (October 2026) to November 2026 (Section D.6) and the December 2026 move to the `toolManager` shape (Section D.7).
 
-The dates come from the commit history of the specification repository, `webmachinelearning/webmcp`, read on 14 October 2026 and re-checked on 15 October 2026. I checked the merge times of the key pull requests against GitHub’s own records.[^appd-2] The specification has no changelog section of its own, so the commit log is the record. The “after” code was tested in Chromium 156.0.8078.4 with `--enable-features=WebMCPTesting`. The listings and their tests are in the book’s demos repository, in `appendices/d-migration/`, and I re-ran all 20 checks on 2 November 2026: they still pass.
+The dates come from the commit history of the specification repository, `webmachinelearning/webmcp`, read on 14 October 2026 and re-checked on 15 October 2026. I checked the merge times of the key pull requests against GitHub’s own records.[^appd-2] The specification has no changelog section of its own, so the commit log is the record. The “after” code for the first two eras was tested in Chromium 156.0.8078.4 with `--enable-features=WebMCPTesting`. The listings and their tests are in the book’s demos repository, in `appendices/d-migration/`, and I re-ran all 20 checks on 2 November 2026: they still pass. The suite was re-run on 23 December 2026 and passed, 22 checks, with Listing D.6 syntax-checked among them. The helper policy D.6 prints was exercised that day against a `toolManager` mock in the Fjord Table demo (Chapter 14). The D.6 file itself is not imported by the suite, and no `toolManager` build was run.
 
 ## D.1 What changed, and when
 
@@ -24,9 +26,9 @@ The dates come from the commit history of the specification repository, `webmach
 | 8 October 2026 | Declarative API removed from the specification | #338, `14ae813`[^appd-10] |
 | 8 October 2026 | `UnknownError` replaced by specific exception names in `executeTool()` | #339, `b206dae`[^appd-11] |
 
-Two of these rows break old code outright: 5 March and 27 May. The others change details you’ll meet while porting. The two October rows don’t affect migration from `navigator`, but they explain what you see in Chrome today (Appendix A, Tables A.7 and A.8). And the table stops in October for a reason. The draft of 27 October 2026 has exactly the same IDL as the 15 October one. The IDL changes after that date are `outputSchema`, the `Tool` interface and `waitForToolsUntil()` (Section D.6).
+Two of these rows break old code outright: 5 March and 27 May. The others change details you’ll meet while porting. The two October rows don’t affect migration from `navigator`, but they explain what you see in Chrome today (Appendix A, Tables A.7 and A.8). And the table stops in October for a reason. The draft of 27 October 2026 has exactly the same IDL as the 15 October one. The IDL changes after that date are `outputSchema`, the `Tool` interface and `waitForToolsUntil()` (Section D.6), then the December move to `window.toolManager` and `tool.execute()` (Section D.7).
 
-![Figure D.1 — The WebMCP API shape, February to November 2026: from navigator.modelContext with provideContext() to document.modelContext with registerTool(tool, { signal }), a draft with no IDL change on 27 October, and the open proposals that could change code again.](images/figure-d-1.png)
+![Figure D.1 — The WebMCP API shape, February to November 2026: from navigator.modelContext with provideContext() to document.modelContext with registerTool(tool, { signal }), a draft with no IDL change on 27 October, and the open proposals that could change code again. The December 2026 move to window.toolManager is in Section D.7 and is not drawn.](images/figure-d-1.png)
 
 ## D.2 Before: the early-2026 shape
 
@@ -109,7 +111,7 @@ In Chromium 156 neither listing works (tested). `'modelContext' in navigator` is
 
 ## D.3 After: the current shape
 
-Listing D.3 is the same two tools for the current draft, dated 27 October 2026.[^appd-13] It is close to Chapter 5’s Listing 5.1, wrapped in a function so the test can call it, and its results follow Chapter 11’s convention: a booking returns `status: 'booked'`, and a guest who says no in the page’s dialog gives `status: 'cancelled_by_user'`.
+Listing D.3 is the same two tools for the flat shape, the draft dated 27 October 2026 and the shape Chrome’s trial still runs.[^appd-13] Section D.7 carries them into the December shape. It is close to Chapter 5’s Listing 5.1, wrapped in a function so the test can call it, and its results follow Chapter 11’s convention: a booking returns `status: 'booked'`, and a guest who says no in the page’s dialog gives `status: 'cancelled_by_user'`.
 
 **Listing D.3** `appendices/d-migration/after/fjord-tools.js` — after: Fjord Table’s tools on `document.modelContext`
 
@@ -261,28 +263,85 @@ If you followed the first edition of this book, the draft of 27 October 2026 has
 
 > **Still in flux: the next migration**
 >
-> `outputSchema` (#254) merged on 2 November 2026, and the `Tool` interface (#348) merged on 19 November 2026. Code that builds or copies `RegisteredTool` objects by hand, or that reads `tool.window`, has to change. Appendix E is that migration: use `tool.source !== undefined ? tool.source : tool.window` until Chrome 160 is stable on 5 January 2027, skip a `null` `source`, and copy fields explicitly instead of stringifying or spreading the tool. `waitForToolsUntil(promise)` (#373) merged on 24 November 2026. It does not change an existing call. On Chrome before 160.0.8185.0, call it with `document.modelContext.waitForToolsUntil?.()` (Chapter 5). What is still open, and not part of that migration, is `requestUserInput()` (#204), an `openWorldHint` annotation (#355), and the generic-calling explainer (#375, Appendix F).[^appd-20] Treat what `getTools()` returns as opaque, pass it back to `executeTool()` as it is, and return objects from every tool.
+> `outputSchema` (#254) merged on 2 November 2026, and the `Tool` interface (#348) merged on 19 November 2026. Code that builds or copies `RegisteredTool` objects by hand, or that reads `tool.window`, has to change. Appendix E is that migration: use `tool.source !== undefined ? tool.source : tool.window` until Chrome 160 is stable on 5 January 2027, skip a `null` `source`, and copy fields explicitly instead of stringifying or spreading the tool. `waitForToolsUntil(promise)` (#373) merged on 24 November 2026. It does not change an existing call. On Chrome before 160.0.8185.0, call it with `document.modelContext.waitForToolsUntil?.()` (Chapter 5). What is still open, and not part of that migration, is `requestUserInput()` (#204) and an `openWorldHint` annotation (#355). The generic-calling explainer (#375, Appendix F) stopped being a proposal in December, when its direction became the draft text of Section D.7.[^appd-20][^appd-dec] Treat what `getTools()` returns as opaque, pass it back unchanged to whichever execution call the browser offers, and return objects from every tool.
 
-## D.7 Checklist
+## D.7 From the flat shape to the toolManager shape (December 2026)
 
-1. Replace `navigator.modelContext` with `document.modelContext`, and the feature test with `'modelContext' in document`.
+December 2026 moved the API again, and this time the browser and the draft parted company. Chrome 159 shipped the flat `outputSchema` on 8 December and Chrome 160 carries `Tool` objects and `waitForToolsUntil()` on `document.modelContext`. The draft moved registration to `window.toolManager` on 14 December, regrouped the agent-facing fields under `naturalLanguageProperties`, made that dictionary optional as a whole on 16 December, and replaced `executeTool()` with `tool.execute()` on 18 December.[^appd-dec] No Chrome build shipping `window.toolManager` was verified for this edition. The reported plan is to ship WebMCP based on the new API before Chrome 166 and extend the old API’s origin trial to 166, with no Intent to Ship found in the December check (Chapter 15). Code that registers flat only will keep working in the trial and will register nothing the browser agent can see in the new shape. Code that registers regrouped only will do nothing in today’s Chrome. Ship both, behind one helper.
+
+**Table D.4 — Flat shape to toolManager shape**
+
+| Surface | Flat shape (Chrome trial) | toolManager shape (December draft) |
+|---|---|---|
+| Registration | `document.modelContext.registerTool(tool, options)` | `window.toolManager.registerTool(tool, options)` |
+| Tool fields | `name`, `title`, `description`, `inputSchema`, `outputSchema`, `annotations` and `execute` side by side | `name` and `execute` at the top level. `title`, `description`, `inputSchema`, `outputSchema` and `annotations` inside `naturalLanguageProperties` |
+| Required fields | `name`, `description` and `execute`. Both schemas optional | Inside `naturalLanguageProperties`, `description`, `inputSchema` and `outputSchema` are required. `title` and `annotations` stay optional |
+| Omitting the agent-facing fields | Not possible. A flat tool is agent-visible | Omitting `naturalLanguageProperties` registers a generic tool. Other documents can call it. The browser agent never sees it |
+| Discovery | `document.modelContext.getTools()`, `ontoolchange` | Unchanged, still `document.modelContext` |
+| Execution | `document.modelContext.executeTool(tool, input, { signal })` | `tool.execute(input, { signal })`, currently returning `Promise<DOMString>` in the draft |
+| Readiness and activation events | `waitForToolsUntil()`, `ontoolactivated` and `ontoolcancel` on `document.modelContext` (Chrome 160) | The same three on `window.toolManager`. `ontoolchange` stays on `document.modelContext` |
+| Options | `{ signal, exposedTo }` | `{ signal, exposedTo }`, with `exposedTo` defaulting to an empty list since 4 December 2026 |
+
+Listing D.6 is the helper Chapters 9 and 10 use. Keep your tool definitions flat, with a real `outputSchema` on every agent-visible tool (Chapter 11), and let the helper regroup. It refuses to register an agent-visible tool without a description or either schema, rather than inventing a meaningless schema for you. It always sends `naturalLanguageProperties`, so it never registers a generic tool by accident. If you want generic tools, register them deliberately and read Chapter 12 first.
+
+**Listing D.6** `appendices/d-migration/after/register-agent-tool.js` — one helper for both registration shapes
+
+```js
+// Register a flat tool definition in whichever shape the browser offers.
+// Feature-detect the home. Never sniff a browser version.
+export function registerAgentTool(tool, options = {}) {
+  const {
+    name, title, description, inputSchema, outputSchema, annotations, execute,
+  } = tool;
+  if (typeof window.toolManager?.registerTool === 'function') {
+    if (!description || !inputSchema || !outputSchema) {
+      throw new TypeError(
+        `Tool "${name}" needs description, inputSchema and outputSchema ` +
+        'to be exposed to the browser agent.',
+      );
+    }
+    return window.toolManager.registerTool(
+      {
+        name,
+        naturalLanguageProperties: {
+          title, description, inputSchema, outputSchema, annotations,
+        },
+        execute,
+      },
+      options,
+    );
+  }
+  return document.modelContext.registerTool(tool, options);
+}
+```
+
+Three call sites change around the helper. Execution feature-detects the method on the object `getTools()` returned, `typeof tool.execute === 'function' ? tool.execute(input, { signal }) : document.modelContext.executeTool(tool, input, { signal })`, and treats a fresh `Tool` object as the only handle worth keeping (Chapter 14). Readiness and activation listeners attach to whichever home exists, `window.toolManager ?? document.modelContext`, with `waitForToolsUntil?.()` for older builds. Detection logs both homes, so a page that registered nothing says which shape was missing. Declarative tools have no migration yet. Their event target under `ToolManager` is undefined in the draft, so keep the imperative twin (Chapter 8).
+
+Listing D.6 was written for this edition and syntax-checked in this appendix's suite on 23 December 2026, which passed. Nothing imports the file yet. It is the printed helper readers copy. The same helper policy, in Listing 5.3, was exercised that day against a `toolManager` mock, regrouping, throw policy, generic tools and `tool.execute()` included (Chapter 14). No build offering `window.toolManager` was verified to run it against. The flat branch is the registration call the rest of the book tested in Chromium 156.
+
+## D.8 Checklist
+
+1. Replace `navigator.modelContext` with `document.modelContext`, and the feature test with `'modelContext' in document`. Then feature-detect `window.toolManager` as well (Listing D.6).
 2. Turn each `provideContext({ tools })` into one `registerTool(tool, { signal })` per tool, sharing one `AbortController` per view or component.
 3. Replace `clearContext()` and `unregisterTool(name)` with `abort()`.
 4. `await` every `registerTool()` and handle rejections (`InvalidStateError`, `NotAllowedError`, `SecurityError`, see Appendix A, Table A.7).
 5. Change `execute(input, client)` to `execute(input, { signal })`, and pass the signal to anything long-running.
 6. Remove `requestUserInteraction()`. Confirm in your own UI instead and mark the tool `consequentialHint: true`.
 7. Return objects, not strings or `undefined`. The spec and Chrome still disagree on both (Section D.6).
-8. Pass objects, not JSON strings, to `executeTool()`.
+8. Pass objects, not JSON strings, to execution, through `tool.execute()` where it exists and `executeTool()` where it does not.
 9. Register each view’s tools all or nothing (Listing D.4).
-10. Re-test in Chrome with `chrome://flags/#enable-webmcp-testing` enabled, and again on every new stable version.[^appd-15]
+10. Give every agent-visible tool a real `outputSchema`, and never omit `naturalLanguageProperties` by accident. Omission registers a generic tool the browser agent cannot see.
+11. Read `Tool` objects field by field, keep a fresh one from `getTools()`, and expect absent schemas and annotations to be `null`.
+12. Re-test in Chrome with `chrome://flags/#enable-webmcp-testing` enabled, and again on every new stable version.[^appd-15]
 
-## D.8 Summary
+## D.9 Summary
 
 - Two changes break early-2026 code: `provideContext()` and `clearContext()` were removed on 5 March 2026, and `navigator.modelContext` moved to `document.modelContext` on 27 May 2026.
 - In Chromium 156 old code fails quietly: `navigator.modelContext` doesn’t exist, guarded code registers nothing, and unguarded code throws.
 - Register one tool per call and unregister by aborting the signal you passed. A small tool-set helper (Listing D.4) keeps the view-switching convenience of `provideContext()` without its risk, and now rolls back a failed set.
 - The execute callback’s second argument is `{ signal }`. `requestUserInteraction()` is gone until a new design lands, so confirmation belongs in your page.
-- Code written for the book’s first edition matched the 27 October 2026 IDL. Since then, `outputSchema` (#254) and the `Tool` interface (#348) have merged. Read `getTools()` with Appendix E, keep those objects opaque, and pass them back to `executeTool()` unchanged.
+- Code written for the book’s first edition matched the 27 October 2026 IDL. Since then, `outputSchema` (#254) and the `Tool` interface (#348) have merged. Read `getTools()` with Appendix E, keep those objects opaque, and pass them back to execution unchanged.
+- December 2026 split the shapes. Chrome runs the flat trial API, the draft registers regrouped on `window.toolManager` and executes through `tool.execute()`. Register through one dual-shape helper (Listing D.6), with a real `outputSchema` on every agent-visible tool.
 
 [^appd-1]: webmachinelearning/webmcp README, section “Future Exploration: Declarative API”, as changed on 8 October 2026 (its last change as of 2 November 2026) (retrieved November 2026). <https://github.com/webmachinelearning/webmcp#future-exploration-declarative-api>
 [^appd-2]: webmachinelearning/webmcp commit history (`git log` of `main` and `index.bs`), read 14 October 2026 (head 1636b33) and again on 15 October 2026 (head 3279798, 15 October 2026). Every date in Table D.1 was re-checked against the commits that day. Merge times for pull requests #132, #184 and #205 were read from the GitHub API the same day. <https://github.com/webmachinelearning/webmcp/commits/main/index.bs>
@@ -306,3 +365,4 @@ If you followed the first edition of this book, the draft of 27 October 2026 has
 [^appd-20]: webmachinelearning/webmcp pull request #254, merged 2 November 2026, and pull request #348, merged 19 November 2026. Pull requests #204 and #355 were open on 2 November 2026. Pull request #375 was open on 23 November 2026. <https://github.com/webmachinelearning/webmcp/pulls>
 [^appd-21]: Chromium Dash, release schedule: Chrome 156 stable since 20 October 2026, Chrome 157 stable date 3 November 2026 (retrieved November 2026). Origin trial milestones from Chrome Platform Status, feature 5117755740913664 (trial extended to Chrome 162). <https://chromiumdash.appspot.com/schedule>
 [^appd-22]: Chrome for Developers, “WebMCP best practices” (published 18 May 2026, last updated 30 October 2026), section “Enforce architectural constraints”: register tools all at once, establish explicit commit points (retrieved November 2026). <https://developer.chrome.com/docs/ai/webmcp/best-practices>
+[^appd-dec]: December 2026 re-check, accessed 23 December 2026. Specification text through pull request #429 (22 December 2026): registration on `window.toolManager` with `naturalLanguageProperties` (pull request #416, 14 December), that dictionary optional as a whole with generic tools not exposed to the browser agent (pull request #417, 16 December), `tool.execute()` replacing `document.modelContext.executeTool()` (pull request #420, 18 December), and `exposedTo` defaulting to an empty list (pull request #404, 4 December). Chrome 159 stable on 8 December 2026 with flat `outputSchema`, Chrome 160 in early stable with `Tool` objects and `waitForToolsUntil()` on `document.modelContext`, full stable scheduled for 5 January 2027. The reported plan to ship based on the new API before Chrome 166, the reported trial extension to 166, and the absence of an Intent to Ship are recorded with their hedges in Chapter 15. No Chrome build shipping `window.toolManager` was verified in that check. Listing D.6 was syntax-checked in this appendix's suite on 23 December 2026, and the helper policy it prints was exercised against a `toolManager` mock that day. <https://webmachinelearning.github.io/webmcp/> <https://developer.chrome.com/docs/ai/webmcp/updates>
