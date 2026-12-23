@@ -1272,3 +1272,8 @@ Maxim Salnikov is a Senior Solution Engineer at Microsoft and a Google Developer
 - The user supplied Chrome build `159.0.8140.0` as supporting the member. This task did not run that build. Existing observations and Playwright runs use Chromium 156.0.8078.4 and remain labelled as such.
 - The companion changes validate parsed tool results in the Test Agent before transcript/model use; mismatches become safe validation errors without raw payloads. Tests cover valid and invalid results, absent schemas, and planner visibility. Exact commands and Actions results are recorded in the demo PR after the workflow finishes.
 - Companion repository: <https://github.com/webmaxru/webmcp-book-demos>. Reference implementation: <https://github.com/GoogleChromeLabs/webmcp-extension/pull/98>.
+
+
+## Catch-up release 3.2.1 (23 December 2026)
+
+Content identical to the manually merged PR #25 (main `9d44847`); version bumped to 3.2.1 per RELEASING scenario 10 so the controller can publish and deploy the web edition. No manuscript changes in this release.
