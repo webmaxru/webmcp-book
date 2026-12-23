@@ -6,6 +6,13 @@ Each version is a Git tag `vX.Y.Z`. Its GitHub Release carries the PDF, the EPUB
 
 ## [Unreleased]
 
+## [3.2.2] - 2026-12-23
+
+### Added
+
+- Francesco Marinoni Moretto is now credited as technical reviewer for Chapters 16 and 17, with his biography in About the Author. Maxim Salnikov remains the sole author.
+- Chapter 16: UCP is adding WebMCP as a transport. The `webmcp` transport name merged into the UCP repository on 17 December 2026; the binding is still a draft, with a mid-January 2027 release as the stated plan. Marinoni Moretto's Article 8(2) proposal in that discussion is recorded as a proposal, not adopted text.
+
 ## [3.2.1] - 2026-12-23
 
 Catch-up release: the December 2026 actualization (dual-shape WebMCP stage, Francesco Marinoni Moretto Chapter 16/17 fixes) reached `main` through a manual merge of PR #25, which burned version 3.2.0 without publishing. This edition carries the same content as that merge; only the version, this entry and the validation note changed. See the 3.2.0 section below for the content changes.

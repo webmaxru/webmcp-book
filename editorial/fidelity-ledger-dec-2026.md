@@ -91,3 +91,5 @@ above is the record of that pass. What changed after it:
   Listings 11.4 and 16.4 stay flat without `outputSchema`. Listing 17.2's
   code comments still say the December text was not run in that pass.
   Updating them is a listing edit and needs the demos file changed with it.
+
+- 3.2.2: Francesco Marinoni Moretto credited as technical reviewer (Chapters 16 and 17) with supplied biography; UCP `webmcp` transport enum merge and draft binding recorded evidence-graded (merged name observed, binding/mid-January plan documented, Article 8(2) proposal not adopted).

@@ -21,3 +21,7 @@ None. Reviewed, unchanged.
 ## Flags
 
 None.
+
+## 3.2.2 reviewer credit (23 December 2026)
+
+Biography reproduced as supplied by Francesco Marinoni Moretto with consent; role scoped to Chapters 16 and 17. Links: Agentic Standards Map root and GitHub profile, consistent with ch16-32 entry URLs.
