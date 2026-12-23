@@ -6,6 +6,10 @@ Each version is a Git tag `vX.Y.Z`. Its GitHub Release carries the PDF, the EPUB
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-23
+
+Catch-up release: the December 2026 actualization (dual-shape WebMCP stage, Francesco Marinoni Moretto Chapter 16/17 fixes) reached `main` through a manual merge of PR #25, which burned version 3.2.0 without publishing. This edition carries the same content as that merge; only the version, this entry and the validation note changed. See the 3.2.0 section below for the content changes.
+
 ## [3.2.0] - 2026-12-23
 
 The December 2026 actualization. The specification text and Chrome's trial documentation no longer describe the same registration shape, so this edition teaches both. Chrome's documented shape stays the runnable one: flat fields on `document.modelContext.registerTool()`, `document.modelContext.executeTool()` and `document.modelContext.waitForToolsUntil()`. The specification text read on 23 December 2026, after pull request #429 of 22 December, registers through `window.toolManager`, nests the agent-facing fields in `naturalLanguageProperties`, and executes with `tool.execute()`. Listings and guidance put the difference behind feature detection in one adapter. Nothing in this edition was run in a new browser build. On 23 December 2026 the demo suites were re-run on Chromium 156, all 20 projects green, the listings were checked byte-identical to the demos (106 of 106 path-labelled listings), and the book linted, tested (95 tests) and built clean at version 3.2.0. The spec shape was exercised against a `toolManager` mock only. No Chrome build shipping `window.toolManager` was verified. The Chromium 156 observations keep their original dates, and `tools/book.json` keeps its Chrome 156 and 27 October 2026 pins for that reason. The December claims and runs are recorded in VALIDATION.md.
