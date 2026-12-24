@@ -13,6 +13,7 @@
   "tagline": "WebMCP lets a page hand the browser's agent real tools: named, described, schema-typed functions it calls directly, inside the user's own session, with the user watching and in control.",
   "copyright_lines": [
     "© 2026 Maxim Salnikov. All rights reserved.",
+    "Technical review of Chapters 16 and 17: Francesco Marinoni Moretto.",
     "No part of this book may be reproduced or transmitted in any form or by any means without the prior written permission of the author, except for brief quotations in reviews and articles.",
     "Demo code and examples are released under the MIT License: https://github.com/webmaxru/webmcp-book-demos",
     "The APIs and code in this book were checked against the WebMCP specification (Draft Community Group Report of {spec_date} baseline, re-checked December 2026 through spec PR #429) and tested with Chrome {chrome_version}, except where the text marks them as unverified. WebMCP is an early proposal and it changes; check the specification and the Chrome documentation for later changes.",
