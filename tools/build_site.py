@@ -72,6 +72,8 @@ def nav_html(secs, current, root=""):
     close()
     return "\n".join(out)
 
+ANALYTICS = '<!-- Cloudflare Web Analytics --><script type=\'module\' src=\'https://static.cloudflareinsights.com/beacon.min.js\' data-cf-beacon=\'{"token": "098585716e654ed0a4716ab1d9b22aa1"}\'></script><!-- End Cloudflare Web Analytics -->'
+
 def common(cfg, root, title, desc, canonical, kind="chapter", og_type="article"):
     return dict(lang=cfg.get("language", "en"), page_title=esc(title), description=esc(desc), author=esc(cfg["author"]),
                 canonical=esc(canonical), og_type=og_type, book_title=esc(cfg["title"]), book_subtitle=esc(cfg["subtitle"]),
@@ -89,7 +91,7 @@ def footer_html(cfg, root=""):
             f'<p class="meta">{" · ".join(meta)} · <a href="{root}releases.html">Release history</a></p>'
             f'<p><a href="{esc(cfg["buy_url"])}" rel="noopener">Buy the PDF + EPUB ($39)</a> · <a href="{esc(cfg["newsletter_url"])}" rel="noopener">Newsletter</a> · '
             f'<a href="{esc(cfg["contact_url"])}" rel="noopener">For publishers: contact {esc(cfg["author"])}</a> · '
-            f'<a href="{esc(cfg["demo_url"])}" rel="noopener">Demo code (MIT)</a></p>')
+            f'<a href="{esc(cfg["demo_url"])}" rel="noopener">Demo code (MIT)</a></p>' + ANALYTICS)
 
 def reading_cta(cfg):
     return (f'<aside class="reading-cta" aria-label="The book in other formats"><strong>Reading offline?</strong> '
@@ -296,7 +298,7 @@ def write_index(cfg, secs, out, site):
            f'</div></div></section>')
     copyright_ = "".join(f"<p>{esc(l)}</p>" for l in bookmd.copyright_lines(cfg))
     footer = (copyright_ + f'<p class="meta">{esc(bookmd.edition_line(cfg))} · <a href="releases.html">Release history</a> · '
-              f'<a href="about.html">About the author</a></p>')
+              f'<a href="about.html">About the author</a></p>' + ANALYTICS)
     page = fill(tpl("index.html"), **common(cfg, "", f'{cfg["title"]}: {cfg["subtitle"]}', cfg["description"], site, "index", "book"),
                 body=hero + contents + cta, footer=footer)
     (out / "index.html").write_text(page, encoding="utf-8")
@@ -341,7 +343,7 @@ def write_404(cfg, out, site):
     body = ('<section class="notfound"><div><p class="code404">404</p><h1>This page is not in the book</h1>'
             '<p class="lead">The link may be from an older edition. The contents page has every chapter.</p>'
             '<p><a class="btn btn-primary" href="/index.html">Go to the contents</a></p></div></section>')
-    page = fill(tpl("plain.html"), **common(cfg, "/", f"Page not found | {cfg['title']}", cfg["description"], site + "404.html", "plain", "website"), body=body)
+    page = fill(tpl("plain.html"), **common(cfg, "/", f"Page not found | {cfg['title']}", cfg["description"], site + "404.html", "plain", "website"), body=body + ANALYTICS)
     page = page.replace('<link rel="canonical"', '<meta name="robots" content="noindex">\n  <link rel="canonical"')
     (out / "404.html").write_text(page, encoding="utf-8")
 
