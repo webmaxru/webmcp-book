@@ -6,11 +6,11 @@
 Reads manuscript/ (Book.txt order), tools/book.json, CHANGELOG.md (the release history page)
 and theme/site/ (CSS, JS, templates, fonts, icons). Writes one page per part, chapter and
 appendix, an about page, the release history, index.html, 404.html, sitemap.xml, robots.txt
-and search-index.json. Pages are flat <slug>.html files with relative links, so the same
+search-index.json and llms.txt. Pages are flat <slug>.html files with relative links, so the same
 output works on Azure Static Web Apps, on any static host and opened from a zip.
 If book/staticwebapp.config.json exists it is copied into the output.
 """
-import argparse, datetime, html, json, pathlib, re, shutil, sys
+import argparse, base64, datetime, html, json, pathlib, re, shutil, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import bookmd
 from bookmd import esc, ROOT, THEME
@@ -74,9 +74,39 @@ def nav_html(secs, current, root=""):
 
 ANALYTICS = '<!-- Cloudflare Web Analytics --><script type=\'module\' src=\'https://static.cloudflareinsights.com/beacon.min.js\' data-cf-beacon=\'{"token": "098585716e654ed0a4716ab1d9b22aa1"}\'></script><!-- End Cloudflare Web Analytics -->'
 
-def common(cfg, root, title, desc, canonical, kind="chapter", og_type="article"):
+# Share/SEO: every page carries the same 1200x630 card (theme/site/og-share-card.png.b64,
+# decoded into assets/ by build()); the homepage also carries Book structured data.
+OG_IMAGE_PATH = "assets/og-share-card.png"
+PUBLISHER = "Future Skills by Maxim Salnikov"
+PRICE_USD = 39  # launch price, as in the hero and footer copy
+
+def og_image_url(cfg):
+    return cfg["site_url"].rstrip("/") + "/" + OG_IMAGE_PATH
+
+def book_json_ld(cfg):
+    site = cfg["site_url"].rstrip("/") + "/"
+    data = {
+        "@context": "https://schema.org",
+        "@type": "Book",
+        "name": f"{cfg['title']}: {cfg['subtitle']}",
+        "author": {"@type": "Person", "name": cfg["author"]},
+        "publisher": {"@type": "Organization", "name": PUBLISHER},
+        "bookEdition": cfg.get("edition", "").split(",")[0].strip(),
+        "inLanguage": cfg.get("language", "en"),
+        "description": cfg["description"],
+        "url": site,
+        "image": og_image_url(cfg),
+        "offers": {"@type": "Offer", "price": PRICE_USD, "priceCurrency": "USD",
+                   "availability": "https://schema.org/InStock", "url": cfg["buy_url"]},
+    }
+    return '<script type="application/ld+json">\n' + json.dumps(data, ensure_ascii=False, indent=2) + "\n</script>"
+
+def common(cfg, root, title, desc, canonical, kind="chapter", og_type="article", json_ld=False):
     return dict(lang=cfg.get("language", "en"), page_title=esc(title), description=esc(desc), author=esc(cfg["author"]),
                 canonical=esc(canonical), og_type=og_type, book_title=esc(cfg["title"]), book_subtitle=esc(cfg["subtitle"]),
+                og_image=esc(og_image_url(cfg)),
+                og_image_alt=esc(f"Cover of {cfg['title']}: {cfg['subtitle']} by {cfg['author']}"),
+                json_ld=book_json_ld(cfg) if json_ld else "",
                 root=root, version=esc(bookmd.book_version(cfg)), newsletter_url=esc(cfg["newsletter_url"]),
                 contact_url=esc(cfg["contact_url"]), kind=kind)
 
@@ -164,6 +194,11 @@ def build(manuscript, out):
     for f in ("favicon.svg", "apple-touch-icon.png"):
         if (SITE_THEME / f).exists():
             shutil.copy(SITE_THEME / f, out / f)
+    # The share card is stored base64-encoded so it ships and reviews as text; decode it
+    # to the PNG the og:image / twitter:image tags point at.
+    og_b64 = SITE_THEME / "og-share-card.png.b64"
+    if og_b64.exists():
+        (out / OG_IMAGE_PATH).write_bytes(base64.b64decode(og_b64.read_text(encoding="utf-8")))
     site = cfg["site_url"].rstrip("/") + "/"
     lm = link_mapper(secs)
     used_images = set()
@@ -216,6 +251,7 @@ def build(manuscript, out):
     (out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{esc(site + u)}</loc><lastmod>{today}</lastmod></url>\n" for u in urls) + "</urlset>\n", encoding="utf-8")
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {site}sitemap.xml\n", encoding="utf-8")
+    (out / "llms.txt").write_text(llms_txt(cfg, secs, site), encoding="utf-8")
     swa = ROOT / "staticwebapp.config.json"
     if swa.exists():
         shutil.copy(swa, out / "staticwebapp.config.json")
@@ -224,6 +260,38 @@ def build(manuscript, out):
     print(f"site: {out} ({len(pages_written) + 3} pages, {len(used_images)} images, {n} files, {size / 1048576:.1f} MB) "
           f"in {(datetime.datetime.now() - t0).total_seconds():.1f} s", flush=True)
     return out
+
+def llms_txt(cfg, secs, site):
+    """A concise markdown map of the book for LLM tools (https://llmstxt.org)."""
+    lines = [f"# {cfg['title']}: {cfg['subtitle']}", "",
+             f"> {cfg['description']}", "",
+             f"By {cfg['author']}. Published by {PUBLISHER}. {cfg.get('edition', '')} "
+             f"(version {bookmd.book_version(cfg)}). The HTML edition is free to read online; "
+             f"the PDF and EPUB are sold on Gumroad for ${PRICE_USD} at launch, with updates "
+             "included while WebMCP changes.", "",
+             "## The book", "",
+             f"- [Read the free HTML edition]({site}): the full text, chapter by chapter",
+             f"- [Buy the PDF + EPUB]({cfg['buy_url']}): ${PRICE_USD} launch price on Gumroad",
+             f"- [Release history]({site}releases.html): every edition, what changed, and when",
+             "", "## Contents", ""]
+    lines += [f"- [{s.label}: {s.title}]({site}{page_name(s)})" if s.label
+              else f"- [{s.title}]({site}{page_name(s)})"
+              for s in secs if s.kind == "chapter" and s.part is None]
+    for s in secs:
+        if s.kind == "part":
+            lines.append(f"- [{s.label}: {s.title}]({site}{page_name(s)})")
+            lines += [f"  - [{c.label}: {c.title}]({site}{page_name(c)})" if c.label
+                      else f"  - [{c.title}]({site}{page_name(c)})" for c in s.children]
+    apps = [s for s in secs if s.kind == "appendix"]
+    if apps:
+        lines += ["", "## Appendices", ""]
+        lines += [f"- [{a.label}: {a.title}]({site}{page_name(a)})" if a.label
+                  else f"- [{a.title}]({site}{page_name(a)})" for a in apps]
+    others = [s for s in secs if s.kind in ("about", "other")]
+    if others:
+        lines += ["", "## Back matter", ""]
+        lines += [f"- [{s.title}]({site}{page_name(s)})" for s in others]
+    return "\n".join(lines) + "\n"
 
 def hero_listing(secs, cfg):
     """The first listing of the book's first API chapter, shown on the cover as an artifact (content-driven)."""
@@ -299,7 +367,7 @@ def write_index(cfg, secs, out, site):
     copyright_ = "".join(f"<p>{esc(l)}</p>" for l in bookmd.copyright_lines(cfg))
     footer = (copyright_ + f'<p class="meta">{esc(bookmd.edition_line(cfg))} · <a href="releases.html">Release history</a> · '
               f'<a href="about.html">About the author</a></p>' + ANALYTICS)
-    page = fill(tpl("index.html"), **common(cfg, "", f'{cfg["title"]}: {cfg["subtitle"]}', cfg["description"], site, "index", "book"),
+    page = fill(tpl("index.html"), **common(cfg, "", f'{cfg["title"]}: {cfg["subtitle"]}', cfg["description"], site, "index", "book", json_ld=True),
                 body=hero + contents + cta, footer=footer)
     (out / "index.html").write_text(page, encoding="utf-8")
 
