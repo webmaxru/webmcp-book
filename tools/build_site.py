@@ -74,6 +74,31 @@ def nav_html(secs, current, root=""):
 
 ANALYTICS = '<!-- Cloudflare Web Analytics --><script type=\'module\' src=\'https://static.cloudflareinsights.com/beacon.min.js\' data-cf-beacon=\'{"token": "098585716e654ed0a4716ab1d9b22aa1"}\'></script><!-- End Cloudflare Web Analytics -->'
 
+# Agent-Ready trilogy cross-promo band (homepage, above the footer).
+TRILOGY_BAND = '''
+<style>
+.trilogy-band{font-family:system-ui,sans-serif;background:#111827;color:#f9fafb;padding:2rem 1rem;margin:3rem 0 0}
+.trilogy-band h2{margin:0 0 .25rem;font-size:1.4rem}.trilogy-band p{margin:0 0 1rem;color:#d1d5db}
+.trilogy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;max-width:960px}
+.trilogy-card{display:flex;flex-direction:column;gap:.35rem;background:#1f2937;color:inherit;text-decoration:none;padding:1rem;border-radius:.75rem;border:1px solid #374151}
+.trilogy-card:hover{border-color:#f59e0b}.trilogy-layer{color:#f59e0b;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase}
+.trilogy-cta{display:inline-block;margin-top:1rem;background:#f59e0b;color:#111827;font-weight:700;padding:.6rem 1rem;border-radius:.5rem;text-decoration:none}
+</style>
+<section class="trilogy-band" aria-label="Agent-Ready trilogy">
+  <h2>Part of the Agent-Ready trilogy</h2>
+  <p>Three layers, three free-to-read books by Maxim Salnikov (Future Skills by Maxim Salnikov): context, automation, web surface.</p>
+  <div class="trilogy-grid">
+    <a class="trilogy-card" href="https://apm.salnikov.no/?utm_source=webmcp&utm_medium=cross-promo&utm_campaign=trilogy-jan4&utm_content=apm">
+      <span class="trilogy-layer">Layer 1 · Agent context</span><strong>The Missing Package Manager</strong><span>Declare skills, prompts and MCP servers in one manifest; restore the same context in every harness. Free to read.</span></a>
+    <a class="trilogy-card" href="https://aw.salnikov.no/?utm_source=webmcp&utm_medium=cross-promo&utm_campaign=trilogy-jan4&utm_content=aw">
+      <span class="trilogy-layer">Layer 2 · Automation</span><strong>GitHub Agentic Workflows</strong><span>Write your repo's outer loop in Markdown, compile to hardened GitHub Actions. 14 chapters, free to read.</span></a>
+    <a class="trilogy-card" href="https://salnikov.gumroad.com/l/tools-not-clicks?utm_source=webmcp&utm_medium=cross-promo&utm_campaign=trilogy-jan4&utm_content=gumroad">
+      <span class="trilogy-layer">Layer 3 · Paid edition</span><strong>Tools, Not Clicks — PDF + EPUB</strong><span>648 pages, both WebMCP API shapes, v3.x updates included. $39 launch, $49 from 16 Jan. Code TRILOGY10 for trilogy readers.</span></a>
+  </div>
+  <a class="trilogy-cta" href="https://isainative.substack.com/subscribe?utm_source=webmcp&utm_medium=cross-promo&utm_campaign=trilogy-jan4&utm_content=pdfs">Get all three PDFs + spec-change briefings — free</a>
+</section>
+'''
+
 def common(cfg, root, title, desc, canonical, kind="chapter", og_type="article"):
     return dict(lang=cfg.get("language", "en"), page_title=esc(title), description=esc(desc), author=esc(cfg["author"]),
                 canonical=esc(canonical), og_type=og_type, book_title=esc(cfg["title"]), book_subtitle=esc(cfg["subtitle"]),
@@ -300,7 +325,7 @@ def write_index(cfg, secs, out, site):
     footer = (copyright_ + f'<p class="meta">{esc(bookmd.edition_line(cfg))} · <a href="releases.html">Release history</a> · '
               f'<a href="about.html">About the author</a></p>' + ANALYTICS)
     page = fill(tpl("index.html"), **common(cfg, "", f'{cfg["title"]}: {cfg["subtitle"]}', cfg["description"], site, "index", "book"),
-                body=hero + contents + cta, footer=footer)
+                body=hero + contents + cta + TRILOGY_BAND, footer=footer)
     (out / "index.html").write_text(page, encoding="utf-8")
 
 def changelog_sections(text):
