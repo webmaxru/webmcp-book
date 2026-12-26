@@ -6,7 +6,7 @@
     }
   },
   "globalHeaders": {
-    "Content-Security-Policy": "default-src 'none'; script-src 'self' https://static.cloudflareinsights.com 'sha256-uzMu37Dvud0DXWj75B0gWaAMtT+6dhbZU+SxBoLpVGc='; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests",
+    "Content-Security-Policy": "default-src 'none'; script-src 'self' https://static.cloudflareinsights.com 'sha256-uzMu37Dvud0DXWj75B0gWaAMtT+6dhbZU+SxBoLpVGc='; style-src 'self' 'sha256-/yHVxxR/6XKO1BCWEv16TT2HcUpJLXm1BZnRIsN7r7s='; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests",
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
