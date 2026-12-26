@@ -21,6 +21,8 @@ class TrilogyBandTest(unittest.TestCase):
         self.assertIn('class="trilogy-cta"', BUILD_SITE)
         self.assertIn("https://isainative.substack.com/subscribe?utm_source=webmcp", BUILD_SITE)
         self.assertIn("TRILOGY10", BUILD_SITE)
+        self.assertIn("Get the two free PDFs (APM + Agentic Workflows)", BUILD_SITE)
+        self.assertNotIn("all three PDFs", BUILD_SITE)
 
     def test_band_wired_into_homepage_only(self):
         self.assertIn("body=hero + contents + cta + TRILOGY_BAND", BUILD_SITE)
