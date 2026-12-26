@@ -1,28 +1,60 @@
-"""Trilogy cross-promo band guards (text-level, no build deps)."""
+"""Trilogy cross-promo band v2 guards (text-level, no build deps)."""
+import base64
+import hashlib
 import pathlib
+import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BUILD_SITE = (ROOT / "tools" / "build_site.py").read_text(encoding="utf-8")
+BAND = BUILD_SITE.split("TRILOGY_BAND = '''")[1].split("'''")[0]
+CONFIG = (ROOT / "staticwebapp.config.json").read_text(encoding="utf-8")
 
 
 class TrilogyBandTest(unittest.TestCase):
-    def test_band_present_with_all_three_layers(self):
-        self.assertIn('class="trilogy-band"', BUILD_SITE)
-        self.assertIn("Part of the Agent-Ready trilogy", BUILD_SITE)
-        for url in (
-            "https://apm.salnikov.no/?utm_source=webmcp&utm_medium=cross-promo&utm_campaign=trilogy-jan4&utm_content=apm",
-            "https://aw.salnikov.no/?utm_source=webmcp&utm_medium=cross-promo&utm_campaign=trilogy-jan4&utm_content=aw",
-            "https://salnikov.gumroad.com/l/tools-not-clicks?utm_source=webmcp&utm_medium=cross-promo&utm_campaign=trilogy-jan4&utm_content=gumroad",
+    def test_vertical_centered_band_with_all_three_layers(self):
+        self.assertIn('class="trilogy-band"', BAND)
+        self.assertIn("max-width:760px", BAND)
+        self.assertIn("margin:40px auto 0", BAND)
+        self.assertIn('<ol class="trilogy-layers">', BAND)
+        self.assertNotIn("trilogy-grid", BAND)
+        self.assertIn("Part of the Agent-Ready trilogy", BAND)
+        for text in (
+            "Layer 1 · Agent context",
+            "The Missing Package Manager",
+            "Layer 2 · Automation",
+            "GitHub Agentic Workflows",
+            "Layer 3 · Web surface",
+            "Tools, Not Clicks",
         ):
-            self.assertIn(url, BUILD_SITE)
+            self.assertIn(text, BAND)
+        for url in (
+            "https://apm.salnikov.no/?utm_source=webmcp&amp;utm_medium=cross-promo&amp;utm_campaign=trilogy-jan4&amp;utm_content=apm",
+            "https://aw.salnikov.no/?utm_source=webmcp&amp;utm_medium=cross-promo&amp;utm_campaign=trilogy-jan4&amp;utm_content=aw",
+        ):
+            self.assertIn(url, BAND)
 
-    def test_band_cta_and_offer(self):
-        self.assertIn('class="trilogy-cta"', BUILD_SITE)
-        self.assertIn("https://isainative.substack.com/subscribe?utm_source=webmcp", BUILD_SITE)
-        self.assertIn("TRILOGY10", BUILD_SITE)
-        self.assertIn("Get the two free PDFs (APM + Agentic Workflows)", BUILD_SITE)
-        self.assertNotIn("all three PDFs", BUILD_SITE)
+    def test_current_book_is_layer3_single_block_no_prices(self):
+        self.assertIn("trilogy-layer trilogy-layer-current", BAND)
+        self.assertIn("It’s this book", BAND)
+        # WebMCP is one block: no separate paid-edition card, no prices in the band.
+        self.assertEqual(BAND.count('"trilogy-layer"') + BAND.count('trilogy-layer trilogy-layer-current'), 3)
+        self.assertNotIn("$", BAND)
+        self.assertNotIn("gumroad", BAND.lower())
+        self.assertNotIn("TRILOGY10", BAND)
+        self.assertNotIn("Paid edition", BAND)
+
+    def test_band_cta_hover_keeps_dark_text(self):
+        self.assertIn('class="trilogy-cta"', BAND)
+        self.assertIn("https://isainative.substack.com/subscribe?utm_source=webmcp", BAND)
+        self.assertIn("Get the two free PDFs (APM + Agentic Workflows)", BAND)
+        self.assertNotIn("all three PDFs", BAND)
+        self.assertIn(".trilogy-cta:hover,.trilogy-cta:focus-visible{background:#ffb63e;color:#1a1205}", BAND)
+
+    def test_csp_style_hash_matches_band(self):
+        style = re.search(r"<style>(.*?)</style>", BAND, re.S).group(1)
+        digest = base64.b64encode(hashlib.sha256(style.encode("utf-8")).digest()).decode()
+        self.assertIn(f"style-src 'self' 'sha256-{digest}'", CONFIG)
 
     def test_band_wired_into_homepage_only(self):
         self.assertIn("body=hero + contents + cta + TRILOGY_BAND", BUILD_SITE)
@@ -30,6 +62,7 @@ class TrilogyBandTest(unittest.TestCase):
 
     def test_buy_cta_and_beacon_untouched(self):
         self.assertIn("Buy PDF + EPUB — $39", BUILD_SITE)
+        self.assertIn("Buy on Gumroad — from $39", BUILD_SITE)
         self.assertIn("static.cloudflareinsights.com/beacon.min.js", BUILD_SITE)
 
 
