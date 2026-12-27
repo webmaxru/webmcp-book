@@ -368,7 +368,7 @@ def write_index(cfg, secs, out, site):
             f'<p class="subtitle">{esc(cfg["subtitle"])}</p><p class="byline">{esc(cfg["author"])}</p>'
             f'<div class="pins">{"".join(pins)}</div><p class="lead">{esc(cfg["tagline"])}</p>'
             f'<div class="actions"><a class="btn btn-primary" href="{page_name(first)}">Start reading</a>'
-            f'<a class="btn btn-secondary" href="{esc(cfg["buy_url"])}" rel="noopener">Buy PDF + EPUB — $39</a>'
+            f'<a class="btn btn-secondary" href="{esc(cfg["buy_url"])}" rel="noopener">Buy PDF + EPUB</a>'
             f'<a class="btn btn-quiet" href="#contents">Contents ↓</a></div></div>'
             f'<div>{artifact}</div></div></section>')
     spine = "".join(f'<li class="spine-node"><a class="spine-link" href="#{p.slug}"><span class="spine-dot" aria-hidden="true"></span>'
@@ -402,8 +402,8 @@ def write_index(cfg, secs, out, site):
                 f'<nav class="resolution-path" aria-label="Parts"><ol class="spine-track">{spine}</ol></nav>'
                 f'<div class="contents">{"".join(blocks)}</div></div></section>')
     cta = (f'<section class="section-block"><div class="container"><div class="cta-band">'
-           f'<div><h3>Read it offline, kept current</h3><p>The HTML edition is free, and stays free. The paid package adds the PDF, EPUB and offline HTML, with every v3.x update included as WebMCP changes — Reader $39 at launch, team licences available.</p>'
-           f'<a class="btn btn-primary" href="{esc(cfg["buy_url"])}" rel="noopener">Buy on Gumroad — from $39</a></div>'
+           f'<div><h3>Read it offline, kept current</h3><p>The HTML edition is free, and stays free. The paid package adds the PDF, EPUB and offline HTML, with every v3.x update included as WebMCP changes. Team licences available.</p>'
+           f'<a class="btn btn-primary" href="{esc(cfg["buy_url"])}" rel="noopener">Buy on Gumroad</a></div>'
            f'<div><h3>For publishers</h3><p>Interested in publishing this book? Contact {esc(cfg["author"])} directly.</p>'
            f'<a class="btn btn-secondary" href="{esc(cfg["contact_url"])}" rel="noopener">Contact {esc(cfg["author"])}</a></div>'
            f'</div></div></section>')

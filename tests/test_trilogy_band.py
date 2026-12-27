@@ -61,8 +61,12 @@ class TrilogyBandTest(unittest.TestCase):
         self.assertEqual(BUILD_SITE.count("TRILOGY_BAND"), 2)  # definition + homepage use
 
     def test_buy_cta_and_beacon_untouched(self):
-        self.assertIn("Buy PDF + EPUB — $39", BUILD_SITE)
-        self.assertIn("Buy on Gumroad — from $39", BUILD_SITE)
+        # Frontpage shows no price (Maxim, 2026-12-27); price lives on Gumroad.
+        self.assertIn(">Buy PDF + EPUB</a>", BUILD_SITE)
+        self.assertIn(">Buy on Gumroad</a>", BUILD_SITE)
+        self.assertNotIn("Buy PDF + EPUB — $", BUILD_SITE)
+        self.assertNotIn("Buy on Gumroad — from $", BUILD_SITE)
+        self.assertNotIn("Reader $39 at launch", BUILD_SITE)
         self.assertIn("static.cloudflareinsights.com/beacon.min.js", BUILD_SITE)
 
 
