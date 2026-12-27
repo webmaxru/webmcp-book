@@ -78,7 +78,7 @@ ANALYTICS = '<!-- Cloudflare Web Analytics --><script type=\'module\' src=\'http
 # decoded into assets/ by build()); the homepage also carries Book structured data.
 OG_IMAGE_PATH = "assets/og-share-card.png"
 PUBLISHER = "Future Skills by Maxim Salnikov"
-PRICE_USD = 39  # launch price, as in the hero and footer copy
+PRICE_USD = 39  # launch price, for JSON-LD and llms.txt only; no price in visible copy
 
 def og_image_url(cfg):
     return cfg["site_url"].rstrip("/") + "/" + OG_IMAGE_PATH
@@ -162,13 +162,13 @@ def footer_html(cfg, root=""):
         meta.append(esc(tw))
     return (f'<p>{first} Free to read online; the text may not be republished without permission.</p>'
             f'<p class="meta">{" · ".join(meta)} · <a href="{root}releases.html">Release history</a></p>'
-            f'<p><a href="{esc(cfg["buy_url"])}" rel="noopener">Buy the PDF + EPUB ($39)</a> · <a href="{esc(cfg["newsletter_url"])}" rel="noopener">Newsletter</a> · '
+            f'<p><a href="{esc(cfg["buy_url"])}" rel="noopener">Buy the PDF + EPUB</a> · <a href="{esc(cfg["newsletter_url"])}" rel="noopener">Newsletter</a> · '
             f'<a href="{esc(cfg["contact_url"])}" rel="noopener">For publishers: contact {esc(cfg["author"])}</a> · '
             f'<a href="{esc(cfg["demo_url"])}" rel="noopener">Demo code (MIT)</a></p>' + ANALYTICS)
 
 def reading_cta(cfg):
     return (f'<aside class="reading-cta" aria-label="The book in other formats"><strong>Reading offline?</strong> '
-            f'<a href="{esc(cfg["buy_url"])}" rel="noopener">Buy the PDF + EPUB ($39)</a>'
+            f'<a href="{esc(cfg["buy_url"])}" rel="noopener">Buy the PDF + EPUB</a>'
             f'<span>·</span><a href="{esc(cfg["contact_url"])}" rel="noopener">For publishers: contact {esc(cfg["author"])}</a></aside>')
 
 def pager(secs, s):
