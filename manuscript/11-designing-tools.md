@@ -241,7 +241,7 @@ There is a cost. The widget’s `create_ticket` definition grew from 415 charact
 
 Chrome’s best-practices page has a related lesson about a select field for honorifics. A model “may make the wrong choice,” and the page advises against “adding narrow rules to patch this issue.” Make the field optional and let the agent ask the user instead.[^ch11-5] A `oneOf` list with good titles is for values the agent can choose correctly from the conversation. A value only the person knows is a question, and a later section shows how a result can ask it.
 
-> **Still in flux:** Which JSON Schema, and does the agent see `title`? The draft cites JSON Schema without naming a dialect or subset. On 5 March 2026 the Community Group resolved that the browser should be responsible for schema validation and that the spec should “codify a subset”. Pull request #289, which implemented that, was closed unmerged on 1 October 2026, and issue #92 is still open.[^ch11-20] The discussion didn’t stop there. On 16 October a repository collaborator argued in #92 for making both `inputSchema` and `outputSchema` required, so that “a loose object schema” becomes “an explicit choice”, and on 30 October Johann Hofmann replied with “Full support from security for requiring and validating these schemas in the spec.”[^ch11-20] MCP’s tools specification defaults to the 2020-12 dialect when no `$schema` is present.[^ch11-21] `oneOf`, `const` and `title` are all core keywords, and Chromium preserves them. Whether a particular agent shows subschema titles to its model is up to the agent, because to the browser the schema is a string. If you depend on the titles, test with the agents you care about (Chapter 14 covers evals). And write every tool with both schemas today. December settled half of that argument. For an agent-visible tool in the draft’s `naturalLanguageProperties` shape, `inputSchema` and `outputSchema` are both required members.[^ch11-dec] In Chrome’s flat trial shape they are still optional fields, with `outputSchema` accepted from Chrome 159. Design for the stricter shape and the flat one comes free.
+> **Still in flux:** Which JSON Schema, and does the agent see `title`? The draft cites JSON Schema without naming a dialect or subset. On 5 March 2026 the Community Group resolved that the browser should be responsible for schema validation and that the spec should “codify a subset”. Pull request #289, which implemented that, was closed unmerged on 1 October 2026, and issue #92 is still open.[^ch11-20] The discussion didn’t stop there. On 16 October a repository collaborator argued in #92 for making both `inputSchema` and `outputSchema` required, so that “a loose object schema” becomes “an explicit choice”, and on 30 October Johann Hofmann replied with “Full support from security for requiring and validating these schemas in the spec.”[^ch11-20] MCP’s tools specification defaults to the 2020-12 dialect when no `$schema` is present.[^ch11-21] `oneOf`, `const` and `title` are all core keywords, and Chromium preserves them. Whether a particular agent shows subschema titles to its model is up to the agent, because to the browser the schema is a string. If you depend on the titles, test with the agents you care about (Chapter 14 covers evals). And write every tool with both schemas today. The specified API settled half of that argument. For an agent-visible tool, `inputSchema` and `outputSchema` are both required members of `naturalLanguageProperties`.[^ch11-dec] In the trial API they are still optional fields, with `outputSchema` accepted from Chrome 159. Design for the stricter specified form and the trial form comes free through the helper.
 
 ### One schema, two jobs: validate with the schema you published
 
@@ -339,9 +339,9 @@ The validator is only the first line of defence. Chrome’s guide on building to
 
 ### Declare the result shape, then validate it in the harness
 
-`outputSchema` is a JSON Schema for a tool’s return value, and its optionality now depends on which shape you register in. PR #254 added it as an optional flat field, Chrome 159 accepts it that way, and a tool registered without one reports `outputSchema` as `null` on the `Tool` object that `getTools()` returns since PR #348.[^ch11-output-schema] In the December draft, an agent-visible tool carries its description and both schemas inside `naturalLanguageProperties`, and all three are required there.[^ch11-dec] So the design rule changed under our feet. An output schema is no longer a nice extra for agent-visible tools. It is part of the definition, next to the description. The schema describes the result the tool promises. Neither shape requires the browser to reject a mismatch, and issue #92 remains open on validation ownership and error semantics.[^ch11-output-validation]
+`outputSchema` is a JSON Schema for a tool’s return value. In the specified API, an agent-visible tool carries its description and both schemas inside `naturalLanguageProperties`, and all three are required there.[^ch11-dec] In the trial API it is an optional flat field (PR #254; Chrome 159 accepts it), and a tool registered without one reports `outputSchema` as `null` on the discovered `Tool`.[^ch11-output-schema] So the design rule is simple. An output schema is not a nice extra for agent-visible tools. It is part of the definition, next to the description. The schema describes the result the tool promises. Neither API requires the browser to reject a mismatch, and issue #92 remains open on validation ownership and error semantics.[^ch11-output-validation]
 
-Validate every result against its declared schema before the result enters the model’s next prompt. If it fails, give the model a concise error with a schema path or safe reason, and omit the malformed result from both transcript and error text. A result can contain untrusted page content, so quoting the bad value inside the error would send it to the model by another route. If a flat-shape tool has no `outputSchema`, preserve the optional case rather than inventing an object wrapper for plain text. The Test Agent in Chapter 9 demonstrates this boundary. WebMCP Extension PR #98 is another host-side example.[^ch11-output-extension]
+Validate every result against its declared schema before the result enters the model’s next prompt. If it fails, give the model a concise error with a schema path or safe reason, and omit the malformed result from both transcript and error text. A result can contain untrusted page content, so quoting the bad value inside the error would send it to the model by another route. If a trial-API tool has no `outputSchema`, preserve the optional case rather than inventing an object wrapper for plain text. The Test Agent in Chapter 9 demonstrates this boundary. WebMCP Extension PR #98 is another host-side example.[^ch11-output-extension]
 
 Designing the schema itself follows the same rules as designing the input, with one extra discipline. Describe the result you actually return on every path, including the refusal and error paths, or the schema becomes a lie the harness will catch at the worst moment. Chapter 9’s `book_table` does this with a `status` enum and a `oneOf` per status, so `booked` requires a reference and `cancelled_by_user` requires a message. Keep the schema as small as the result. A schema that restates your whole database model costs context on every observation and breaks whenever the model changes. And do not let a migration helper invent one for you. A synthesized `{ type: 'object' }` satisfies the dictionary and tells the agent nothing. If a tool cannot state its result shape yet, that is design work still to do, not a field to fill in mechanically. Listing 11.4 below predates the requirement and registers flat without output schemas. Read it as the result-design example it is, and add the two schemas before registering those tools in the `toolManager` shape.
 
@@ -387,13 +387,15 @@ const compareSchema = {
 export async function registerCatalogTools(signal) {
   await document.modelContext.registerTool({
     name: 'search_products',
+    naturalLanguageProperties: {
     title: 'Search products',
     description:
       'Search the Trailhead outdoor-gear catalogue. Returns up to 10 products, best match ' +
       'first, each with SKU, name, price in NOK, rating and whether it is in stock, plus the ' +
       'total number of matches. Does not change the cart.',
     inputSchema: searchSchema,
-    annotations: { readOnlyHint: true },
+    annotations: { effectHint: 'none' },
+    },
     async execute(args) {
       const invalid = checkArgs(searchSchema, args);
       if (invalid) return invalid;
@@ -416,12 +418,14 @@ export async function registerCatalogTools(signal) {
 
   await document.modelContext.registerTool({
     name: 'compare_products',
+    naturalLanguageProperties: {
     title: 'Compare products',
     description:
       'Compare 2 to 4 products side by side. Returns one row per attribute (price in NOK, ' +
       'rating, stock, weight in grams and the specs of that category) with each product\'s value.',
     inputSchema: compareSchema,
-    annotations: { readOnlyHint: true },
+    annotations: { effectHint: 'none' },
+    },
     async execute(args) {
       const invalid = checkArgs(compareSchema, args);
       if (invalid) return invalid;
@@ -457,7 +461,7 @@ export async function registerCatalogTools(signal) {
 
 ④ The comparison returns rows of attributes with one value per SKU. An agent can turn that shape into a sentence or a table without guessing which number belongs to which product.
 
-> **Still in flux:** `outputSchema` enforcement. WebMCP results are strings in both current shapes: whatever your `execute` returns is serialized and handed to the caller (Chapter 5). What changed is that you can now declare the shape in advance. Pull request #254 merged on 2 November 2026, Chrome 159 accepts the flat field, and the December draft requires it inside `naturalLanguageProperties`.[^ch11-22][^ch11-dec] MCP already had the feature, with `structuredContent` that must conform.[^ch11-21] WebMCP has not copied that last part. Who validates, and what a mismatch does to the call, is still issue #92. So declare the schema, keep describing the result in the description (“Returns up to 10 products … each with SKU, name, price in NOK…”), keep result shapes stable, and validate in the harness.
+> **Still in flux:** `outputSchema` enforcement. In the specified API `tool.execute()` resolves to the JSON value your `execute` returned; in the trial API the caller gets a JSON string (Chapter 5). Either way you declare the shape in advance: pull request #254 merged on 2 November 2026, Chrome 159 accepts the trial field, and the specified API requires it inside `naturalLanguageProperties`.[^ch11-22][^ch11-dec] MCP already had the feature, with `structuredContent` that must conform.[^ch11-21] WebMCP has not copied that last part. Who validates, and what a mismatch does to the call, is still issue #92. So declare the schema, keep describing the result in the description (“Returns up to 10 products … each with SKU, name, price in NOK…”), keep result shapes stable, and validate in the harness.
 
 ### Errors the model can act on
 
@@ -545,11 +549,13 @@ const addSchema = {
 export async function registerCartTools(signal) {
   await document.modelContext.registerTool({
     name: 'add_to_cart',
+    naturalLanguageProperties: {
     title: 'Add to cart',
     description:
       'Add 1 to 10 units of one product to the cart, by SKU. Adding a SKU that is already ' +
       'in the cart increases its quantity. Returns the cart line and the cart total in NOK.',
     inputSchema: addSchema,
+    },
     async execute(args) {
       const invalid = checkArgs(addSchema, args);
       if (invalid) return invalid;                                       // ①
@@ -666,7 +672,7 @@ The explainer also asks that `execute` “still validate current inputs, authori
 
 ## The Helpdesk Widget, redesigned
 
-Listing 11.8 brings the chapter together for the widget. Compare it with Listing 7.3. The registration mechanics, `exposedTo` and the confirmation in the widget’s own frame are unchanged. What changed is everything the agent reads, plus one check the first version didn’t have.
+Listing 11.8 brings the chapter together for the widget. Compare it with Listing 7.3. The registration mechanics, `exposedToOrigins` and the confirmation in the widget’s own frame are unchanged. What changed is everything the agent reads, plus one check the first version didn’t have.
 
 **Listing 11.8** `helpdesk/widget-tools.js` — The widget’s tools, written for the model
 
@@ -709,18 +715,20 @@ const statusSchema = {
   required: ['ticketId'],
 };
 
-export async function registerWidgetTools({ signal, exposedTo = [] }) {
+export async function registerWidgetTools({ signal, exposedToOrigins = [] }) {
   const mc = document.modelContext;
-  const options = { signal, exposedTo };
+  const options = { signal, exposedToOrigins };
 
   await mc.registerTool({
     name: 'search_articles',
+    naturalLanguageProperties: {
     title: COPY.searchArticles.title,
     description:
       'Search Supportly\'s help articles for how-to answers about Ledgerly. Returns up to ' +
       '5 articles, best match first, each with title, link and a short excerpt.',
     inputSchema: searchSchema,
-    annotations: { readOnlyHint: true },
+    annotations: { effectHint: 'none' },
+    },
     async execute(args) {
       const invalid = checkArgs(searchSchema, args);
       if (invalid) return invalid;
@@ -734,13 +742,15 @@ export async function registerWidgetTools({ signal, exposedTo = [] }) {
 
   await mc.registerTool({
     name: 'create_ticket',
+    naturalLanguageProperties: {
     title: COPY.createTicket.title,                                       // ②
     description:
       'Open a support ticket with Supportly\'s team about a problem with Ledgerly. The user ' +
       'reviews and sends it in the help widget; their account and contact details are added ' +
       'automatically. Returns the ticket ID, e.g. SUP-1042, and when to expect a reply.',
     inputSchema: ticketSchema,                                            // ③
-    annotations: { consequentialHint: true },
+    annotations: { effectHint: 'consequential' },
+    },
     async execute(args, { signal }) {
       const invalid = checkArgs(ticketSchema, args);
       if (invalid) return invalid;
@@ -767,13 +777,15 @@ export async function registerWidgetTools({ signal, exposedTo = [] }) {
 
   await mc.registerTool({
     name: 'get_ticket_status',
+    naturalLanguageProperties: {
     title: COPY.getTicketStatus.title,
     description:
       'Get the state of one of the user\'s Supportly tickets by its ID. Returns the ticket ' +
       'state (open, waiting_on_user or resolved), when it last changed, and the latest reply, ' +
       'quoted as its author wrote it.',
     inputSchema: statusSchema,
-    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    annotations: { effectHint: 'none', outputTrustHint: 'untrusted' },
+    },
     async execute(args) {
       const invalid = checkArgs(statusSchema, args);
       if (invalid) return invalid;
@@ -826,10 +838,10 @@ The demos folder `chapters/11-designing-tools/` has every listing in this chapte
 
 - A tool has two readers. The browser checks its syntax, and the model decides from the name, description, schema and results alone. Tool design is writing for a reader who can’t ask questions.
 - Every registered tool costs context before it’s called, and agents handle too many tools differently, sometimes by turning WebMCP off for the page. Design from user goals and a role-played conversation instead of from endpoints. Merge steps that are always chained, split where consequences differ or where the person would want to be asked. Measure your definitions and track the number.
-- Tool collections (#255) and skills (#161) are open proposals, not part of the specification text through 22 December 2026. Today’s tools for scale are page-state registration, a small default set and, if you need it, loader tools you build yourself.
+- Tool collections (#255) and skills (#161) are open proposals, not part of the specified API. Today’s tools for scale are page-state registration, a small default set and, if you need it, loader tools you build yourself.
 - Name tools as verb and object, in one style per site, with the object in the name. Describe what the tool does, when to use it, what it returns and what it changes, in positive terms. Keep live state and instructions to the agent out of descriptions, and put consequential side effects in the first sentence.
 - Chrome’s budgets (500 characters per description, 150 per parameter description, 30 per name, 1,500 per output) are guidance. Enforce them with a lint in your tests rather than a style guide.
-- Use enums with words, no empty options, required only for what the tool can’t work without, raw input instead of computed input, bounded arrays, and `oneOf` lists of `{ const, title }` where the meaning of a value matters. Don’t ask for what the page already knows. Always publish both schemas. In the December draft they are required for agent-visible tools.
+- Use enums with words, no empty options, required only for what the tool can’t work without, raw input instead of computed input, bounded arrays, and `oneOf` lists of `{ const, title }` where the meaning of a value matters. Don’t ask for what the page already knows. Always publish both schemas. In the current draft they are required for agent-visible tools.
 - Validate against the schema you published, and reuse each parameter’s description in its error message. Enforce authorization and ownership in your application code, beyond any schema or annotation.
 - Return high-signal results with the identifiers the next tool needs, say when a list is truncated and keep outputs under budget. Declare an `outputSchema` that covers every status path, validate against it in the harness, and never let a helper synthesize a meaningless one. Enforcement is still an open question (issue #92).
 - Word errors to name the problem, show a valid example, point to the next step and say who should act. Distinguish `error` (the agent can fix it), `needs_input` (ask the user), `refused` (a rule says no, and the user decides) and `cancelled_by_user` (stop). Refuse a duplicate of something you already created, and point to the original.
@@ -866,4 +878,4 @@ The demos folder `chapters/11-designing-tools/` has every listing in this chapte
 [^ch11-output-schema]: webmachinelearning/webmcp pull request #254, merged 2 November 2026. <https://github.com/webmachinelearning/webmcp/pull/254>
 [^ch11-output-validation]: webmachinelearning/webmcp issue #92, open on 15 November 2026; the November discussion has not changed the spec’s execution algorithm. <https://github.com/webmachinelearning/webmcp/issues/92>
 [^ch11-output-extension]: GoogleChromeLabs/webmcp-extension pull request #98, host-side validation before model delivery, open on 15 November 2026. <https://github.com/GoogleChromeLabs/webmcp-extension/pull/98>
-[^ch11-dec]: December 2026 re-check, accessed 23 December 2026. Specification text through pull request #429 (22 December 2026): `naturalLanguageProperties` on `window.toolManager.registerTool()` (pull request #416, 14 December), optional as a whole after pull request #417 (16 December), with `description`, `inputSchema` and `outputSchema` required inside it, and no tool collections or skills in that text. <https://webmachinelearning.github.io/webmcp/> Chrome for Developers, “WebMCP API updates” (updated 14 December 2026) for optional flat `outputSchema` from Chrome 159. <https://developer.chrome.com/docs/ai/webmcp/updates>
+[^ch11-dec]: WebMCP Draft Community Group Report dated 24 December 2026 and repository text through pull request #445 (29 December), checked 30 December 2026: `window.toolManager.registerTool(tool)`, `naturalLanguageProperties` (pull requests #416, #417), `ToolSource` discovery (pull request #435), `tool.execute()` resolving to a JSON value (pull requests #420, #426) <https://webmachinelearning.github.io/webmcp/>. No tool collections or skills are in that text.

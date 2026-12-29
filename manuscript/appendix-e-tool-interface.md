@@ -6,11 +6,11 @@
 
 Pull request #348 merged on 19 November 2026. It replaced the `RegisteredTool` dictionary with a `Tool` interface. The published specification that includes it is the Draft Community Group Report dated 23 November 2026.[^appe-2] Chrome exposes the new object starting in version 160.0.8173.0.[^appe-3] Chrome 160 entered early stable on 9 December 2026 and reaches full stable on 5 January 2027.[^appe-4][^appe-dec] Until that date, code that also has to run on earlier Chrome needs the fallback in Listing E.1. December then gave the `Tool` object a second job in spec text. Since 18 December 2026 it carries execution itself, as `tool.execute(input, options)`, and `document.modelContext.executeTool()` is gone from spec text. Chrome’s trial shape keeps `executeTool()` and gives `Tool` no `execute()` method. This appendix covers both changes, because code that reads a `Tool` usually calls it next.
 
-This book’s own browser tests were run on Chromium 156 in October and November 2026, and re-run on Chromium 156 on 23 December 2026, when this appendix's suite passed. They were not re-run on Chrome 159, Chrome 160 or any `window.toolManager` build. The spec-shape execution path was exercised against a `toolManager` mock, where `tool.execute()` resolved to a JSON string. Where this appendix describes what Chrome 160 returns, the source is the specification, Chrome’s Imperative API page and updates page, and the pull requests, not a new probe.[^appe-2][^appe-3][^appe-5][^appe-dec]
+This book’s browser observations are dated Chromium 156 results from the trial API, October and November 2026.
 
 ## E.1 What changed
 
-`getTools()` still returns a promise for a list sorted by name, on `document.modelContext` in both shapes. Each entry is now a `Tool` interface object, not a dictionary. In Chrome’s trial shape `executeTool()` takes that object. In spec text the object takes the call itself, through `tool.execute()`. The internal identifier that ties the object to one registration is not a property you can read. Execution uses it so that the call runs the tool `getTools()` actually returned, and a stale object fails even if the name was re-registered.
+Discovery returns tools sorted by name: `new ToolSource(window).tools` in the specified API, `document.modelContext.getTools()` in the trial API. Each entry is a `Tool` interface object, not a dictionary.
 
 **Table E.1 — `RegisteredTool` and `Tool`**
 
@@ -22,7 +22,7 @@ This book’s own browser tests were run on Chromium 156 in October and November
 | Window member | `window`, a `Window` | `source`, a `WindowProxy`, or `null` if the registering document is no longer fully active |
 | Missing `inputSchema`, `outputSchema` or `annotations` | `undefined` (Chromium 156 omitted the member) | `null` |
 | Missing `title` | `""` | `""`. The 23 November specification still has inline issue #224 on whether to drop that default. A generic tool also reads `""`, with `null` schemas and annotations |
-| Execution | `document.modelContext.executeTool(tool, input, options)` | Same in Chrome 160 trial builds. `tool.execute(input, options)` in spec text since 18 December 2026, `Promise<DOMString>` in both |
+| Execution | `tool.execute(input, options)` → `Promise<any>`, the JSON value | `document.modelContext.executeTool(tool, input, options)` → JSON string |
 | `JSON.stringify(tool)` | The dictionary’s own fields | `"{}"` |
 | `{...tool}` | A copy of the fields | An empty object |
 | `structuredClone(tool)` | Clones the dictionary | Throws a `DataCloneError`. `Tool` is not serializable |
@@ -33,7 +33,7 @@ The `null` defaults are in the `getTools()` steps: a missing schema or a missing
 
 Chrome’s documentation logs a tool and shows `source`, `title: ""` and `outputSchema: null`.[^appe-5] That is the inspector walking the getters. It is not the string `JSON.stringify` would produce.
 
-Opaque-origin documents are not executable yet in the November text. If `tool.origin` is an opaque origin, execution rejects with `NotSupportedError`. Issue #349, which asks to allow that case, was still open on 23 November 2026 and was not re-checked in December. Pull request #348 makes the lookup by id, which is what a later change would need. It does not itself allow the call, and neither does moving execution onto the tool.[^appe-6]
+Opaque-origin documents are not executable yet in the specified text. If `tool.origin` is an opaque origin, execution rejects with `NotSupportedError`. Issue #349, which asks to allow that case, was still open on 23 November 2026 and was not re-checked in December. Pull request #348 makes the lookup by id, which is what a later change would need. It does not itself allow the call, and neither does moving execution onto the tool.[^appe-6]
 
 ## E.2 Reading a tool without breaking older Chrome
 
@@ -74,7 +74,7 @@ const text = typeof tool.execute === 'function'
   : await document.modelContext.executeTool(tool, input, { signal });  // Chrome trial
 ```
 
-Both resolve to a JSON string in current spec text and in Chrome’s documented shape. A Chromium follow-up behind the `WebMCPv2` flag would resolve `tool.execute()` with the JavaScript value. I have not verified that in a build, so keep parsing, and keep tolerating a plain-string result from older Chrome.[^appe-dec]
+In the specified API `tool.execute()` resolves to the JSON value. In the trial API `executeTool()` resolves to a JSON string; parse it, or use Listing 5.3’s `executeAgentTool()`.
 
 Destructuring (`const { name } = tool`) does call the getters, so it still works. Spreading does not. The same split is why Listing 7.9 copies fields by name before it sends them to the extension’s service worker.
 
@@ -89,7 +89,7 @@ Keep the object from `getTools()` and execute through it, or pass it to `execute
 5. After a `toolchange`, call `getTools()` again. Do not reuse a `Tool` from before the change if the tool may have been replaced. A generic tool in the list has an empty description and `null` schemas. Filter it out of a model-facing catalog.
 6. Keep testing the way Chapter 14 describes, and record the browser version and shape. Chromium 156, Chrome 160 and a `toolManager` build do not return the same surface.
 
-Chapter 7 is the chapter that uses `getTools()` and execution. Appendix A is the IDL. Generic tool calling is no longer only a proposal. Its registration and execution parts are the spec shape above, and Appendix F separates them from the rest.
+Chapter 7 is the chapter that uses `getTools()` and execution. Appendix A is the IDL. Generic tool calling is no longer only a proposal. Its registration and execution parts are the specified API above, and Appendix F separates them from the rest.
 
 ## E.4 A later Chrome 160 change
 
@@ -106,4 +106,4 @@ The specification’s timeout is implementation-defined, and it removes the prom
 [^appe-5]: Chrome for Developers, “WebMCP Imperative API”, “Discover tools” (page last updated 20 November 2026, retrieved 23 November 2026). The logged tool shows `source`, `title: ""` and `outputSchema: null`. <https://developer.chrome.com/docs/ai/webmcp/imperative-api>
 [^appe-6]: webmachinelearning/webmcp issue #349, “Allow `executeTool()` to execute tools registered by opaque-origin documents”. The 23 November 2026 specification still rejects an opaque `Tool` origin with `NotSupportedError`, and its `executeTool()` steps still point at #349 as unresolved (retrieved 23 November 2026). <https://github.com/webmachinelearning/webmcp/issues/349>
 [^appe-7]: webmachinelearning/webmcp pull request #373, merged 24 November 2026. Chromium Dash, commit `dc7d570dff77eca05dae42b1fa6e3b816205a94f`, canary 160.0.8185.0 (retrieved 27 November 2026). The commit removes the `WebMCPWaitForToolsUntil` runtime feature. <https://github.com/webmachinelearning/webmcp/pull/373> <https://chromiumdash.appspot.com/commit/dc7d570dff77eca05dae42b1fa6e3b816205a94f>
-[^appe-dec]: December 2026 actualization, checked 23 December 2026. WebMCP specification text through pull request #429 (22 December 2026), including pull request #416 (14 December 2026, `window.toolManager`) and pull request #420 (18 December 2026, `Tool.execute(input, options)`, `Promise<DOMString>`, `ModelContext` left with `getTools()` and `ontoolchange`) <https://webmachinelearning.github.io/webmcp/> <https://github.com/webmachinelearning/webmcp/pull/420>. Chrome for Developers, “WebMCP API updates” (updated 14 December 2026) for the `Tool` interface and `waitForToolsUntil()` in Chrome 160 and stable on 5 January 2027, and “Imperative API” (updated 26 November 2026) for the flat trial shape <https://developer.chrome.com/docs/ai/webmcp/updates> <https://developer.chrome.com/docs/ai/webmcp/imperative-api>. Chromium `WebMCPv2` flag code and the planned JavaScript-value return from `tool.execute()` are from Chromium change text quoted in pull request #420. This appendix's suite was re-run on Chromium 156 on 23 December 2026 and passed, and `tool.execute()` was exercised against a `toolManager` mock. No Chrome 159, Chrome 160 or `toolManager` build was run. The Chromium 156 observations keep their October and November 2026 dates, with the December re-run recorded here.
+[^appe-dec]: Checked 30 December 2026. WebMCP Draft Community Group Report dated 24 December 2026 and repository text through pull request #445 (29 December): `ToolSource` discovery, `tool.execute()` resolving to a JSON value <https://webmachinelearning.github.io/webmcp/>.

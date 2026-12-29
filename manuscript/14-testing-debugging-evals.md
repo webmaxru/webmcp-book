@@ -16,7 +16,7 @@ The chapter builds both, in five layers (Figure 14.1). The lower layers are fast
 
 ![Figure 14.1 — Five layers of evidence that a tool works, from unit tests of execute callbacks up to real-user measurement.](images/figure-14-1.png)
 
-A few words on how this chapter was checked. Every API detail below was validated against the WebMCP Draft Community Group Report dated 27 October 2026,[^ch14-2] apart from the `Tool` paragraph, which follows the 23 November 2026 draft (Appendix E), against Chrome’s WebMCP and DevTools documentation and against the tip-of-tree Chrome DevTools Protocol, all re-read on 2 November 2026. The December paragraphs follow the specification text through 22 December 2026 and Chrome’s updates page, checked on 23 December 2026. The December code was run that day on Chromium 156, in the flat shape, and against a `toolManager` mock for the spec shape. It was not run in a Chrome 159, Chrome 160 or `toolManager` build, and the text says so where that matters.[^ch14-dec] Everything described as *observed* was observed in Chrome for Testing 156.0.8078.4 (an early build of the version that reached Chrome’s Stable channel on 20 October), launched by Playwright with the `WebMCPTesting` feature switched on, which is the switch behind `chrome://flags/#enable-webmcp-testing`.[^ch14-3] Every listing lives in the book’s companion repository, `webmaxru/webmcp-book-demos`, under `chapters/14-testing-debugging-evals/`, and its test script runs all of them. On 2 November 2026 all 21 checks passed again on that build. The suite was re-run on Chromium 156 on 23 December 2026, December listings included, and passed again.
+A few words on how this chapter was checked. API details follow the specified API, the Draft Community Group Report dated 24 December with repository text through pull request #445, checked on 30 December;[^ch14-2][^ch14-dec] browser observations are dated Chromium 156 results from the trial API, and the chapter says which is which.
 
 ## Seeing your tools
 
@@ -38,21 +38,21 @@ The pane lets *you* call tools. To see what a *model* does with them, you need a
 
 The second kind of agent is aimed at coding assistants. Chrome DevTools for agents, published on npm as `chrome-devtools-mcp` (version 1.12.0 as of 2 November 2026), is an MCP server that lets an AI coding assistant drive a Chrome instance. It has two WebMCP tools, `list_webmcp_tools` and `execute_webmcp_tool`. They are off by default and turned on with the `--categoryExperimentalWebmcp` server argument.[^ch14-4][^ch14-8] Version 1.11.0, released on 15 October, made them more useful for testing: `execute_webmcp_tool` now surfaces the exception when a tool throws, and both tools reject JSON arrays as tool parameters.[^ch14-9] With that flag on, the assistant you write code with can call the tools you have just written and read the results — a very handy loop while you are still designing a tool. It also tells you what both of these tools are built on: the DevTools Protocol, which this chapter uses directly later.
 
-### Tools that exist only for tooling: the `debugging` annotation
+### Tools that exist only for tooling: `audienceHint: 'developer'`
 
-Chrome 156 added a fourth annotation next to `readOnlyHint`, `untrustedContentHint` and `consequentialHint`. When `debugging` is `true`, the tool is meant for inspection and developer tooling, such as testing frameworks or DevTools’ own AI assistance, and general-purpose agents can filter it out.[^ch14-10] That makes it the proper home for helpers you want during development but don’t want a shopper’s assistant to call, for example a tool that seeds Trailhead’s cart with test data or dumps the state of the current view.
+The specified API’s annotations include `audienceHint`. When it is `'developer'`, the tool is meant for inspection and developer tooling, such as testing frameworks or DevTools’ own AI assistance, and general-purpose agents can filter it out. In the trial API the same idea is the boolean `debugging` annotation, which Chrome 156 added next to its three hints.[^ch14-10][^ch14-dec] That makes it the proper home for helpers you want during development but don’t want a shopper’s assistant to call, for example a tool that seeds Trailhead’s cart with test data or dumps the state of the current view.
 
-In Chromium 156 the annotation comes back from `getTools()` together with the other three, filled in with defaults. A tool registered with `annotations: { readOnlyHint: true, debugging: true }` was returned with `{ consequentialHint: false, debugging: true, readOnlyHint: true, untrustedContentHint: false }`, and the DevTools Protocol reported it as `{ readOnly: true, untrustedContent: false, consequential: false, debugging: true }`. A tool registered with no annotations had no `annotations` member at all, in either place. Expect that last sentence to age. On a Chrome 160 `Tool` object an absent annotations value is `null`, not a missing member, and in the December draft the annotations you register sit inside `naturalLanguageProperties`. Test code should read `tool.annotations ?? {}` and never assert on the absence of the member.[^ch14-dec]
+In Chromium 156 the trial annotation comes back from `getTools()` together with the other three, filled in with defaults. A tool registered through the helper with `annotations: { effectHint: 'none', audienceHint: 'developer' }` was returned with `{ consequentialHint: false, debugging: true, readOnlyHint: true, untrustedContentHint: false }`, and the DevTools Protocol reported it as `{ readOnly: true, untrustedContent: false, consequential: false, debugging: true }`. A tool registered with no annotations had no `annotations` member at all, in either place. Expect that last sentence to age. On a Chrome 160 `Tool` object an absent annotations value is `null`, not a missing member, and in the current draft the annotations you register sit inside `naturalLanguageProperties`. Test code should read `tool.annotations ?? {}` and never assert on the absence of the member.[^ch14-dec]
 
-The 27 October 2026 draft defines `debugging` in its `ToolAnnotations` dictionary next to the other three hints, with a default of `false`.[^ch14-11]
+The specified `ToolAnnotations` dictionary defines `audienceHint` with values `unknown`, `user` and `developer`.[^ch14-11][^ch14-dec]
 
-> **Still in flux:** *A hint, not a lock.* Like every annotation, `debugging` is a hint. The draft stores it and hands it to agents, and what an agent does with it is up to the agent. Chrome’s documentation only says that agents *can* filter such tools out.[^ch14-10][^ch14-11] Since 20 October the specification’s security section also says it plainly: a malicious site can omit or misrepresent its hints.[^ch14-2] So never rely on `debugging` to hide anything sensitive. A debugging tool should not ship to production at all, or should be registered only behind a development-only check.
+> **Still in flux:** *A hint, not a lock.* Like every annotation, `audienceHint` is a hint. The draft stores it and hands it to agents, and what an agent does with it is up to the agent. Chrome’s documentation only says that agents *can* filter such tools out.[^ch14-10][^ch14-11] Since 20 October the specification’s security section also says it plainly: a malicious site can omit or misrepresent its hints.[^ch14-2] So never rely on `debugging` to hide anything sensitive. A debugging tool should not ship to production at all, or should be registered only behind a development-only check.
 
 ## Layer 1: unit tests for `execute` callbacks
 
 ### Write tools as data
 
-The easiest WebMCP code to test is code that doesn’t touch `document.modelContext` at all. A tool is a plain object: a name, a description, a schema, annotations and a function. If you build that object in a factory that takes its dependencies as arguments, a test can build the very same object with fakes and call `execute()` directly in Node. No browser involved.
+The easiest WebMCP code to test is code that doesn’t touch the browser API at all. A tool is a plain object: a name, `naturalLanguageProperties`, and a function. If you build that object in a factory that takes its dependencies as arguments, a test can build the very same object with fakes and call `execute()` directly in Node. No browser involved.
 
 Listing 14.1 does this for two of Trailhead’s tools. Everything the tools need from the rest of the store (the catalogue, the cart and the part of the UI that shows results) arrives as an argument. The schema follows the canonical Trailhead definitions used throughout the book, and the validation in `checkSearchInput()` repeats every rule the schema states, because nothing else will enforce them. Failures come back in Chapter 11’s shape, `{ status, code, message }`, with the same codes as Chapter 10’s Trailhead.
 
@@ -64,6 +64,7 @@ Listing 14.1 does this for two of Trailhead’s tools. Everything the tools need
 export function createTrailheadTools({ catalog, cart, ui }) {
   const searchProducts = {
     name: 'search_products',
+    naturalLanguageProperties: {
     title: 'Search products',
     description:
       'Search the Trailhead catalogue by keyword, with an optional category, ' +
@@ -79,7 +80,8 @@ export function createTrailheadTools({ catalog, cart, ui }) {
       },
       required: ['query']
     },
-    annotations: { readOnlyHint: true },
+    annotations: { effectHint: 'none' },
+    },
     async execute(input, { signal }) {
       const problem = checkSearchInput(input);              // the browser won't check
       if (problem) return { status: 'error', code: 'INVALID_ARGUMENT', message: problem };
@@ -97,6 +99,7 @@ export function createTrailheadTools({ catalog, cart, ui }) {
 
   const addToCart = {
     name: 'add_to_cart',
+    naturalLanguageProperties: {
     title: 'Add to cart',
     description:
       'Add a product to the cart by its SKU from search_products. ' +
@@ -108,6 +111,7 @@ export function createTrailheadTools({ catalog, cart, ui }) {
         quantity: { type: 'integer', minimum: 1, maximum: 10 }
       },
       required: ['sku', 'quantity']
+    },
     },
     async execute({ sku, quantity }, { signal }) {
       if (typeof sku !== 'string' || sku === '')
@@ -146,7 +150,7 @@ function checkSearchInput({ query, category, maxPrice, inStockOnly }) {
 }
 ```
 
-Registering these tools in the real store is one line, through the dual-shape helper from Chapter 9: `for (const tool of createTrailheadTools(deps)) await registerAgentTool(tool, { signal });`. The factory’s definitions stay flat data either way, which is what makes them unit-testable. What changes is the factory. In Chapter 10’s React version the dependencies come from the component tree, here they could come from anywhere. This is also the shape Chrome’s best-practices page now asks for under “Share the application service”: the UI, the WebMCP tools and the tests all go through one service for validation, permissions and side effects, so a tool never becomes a second, less careful entrance to your app.[^ch14-12]
+Registering these tools in the real store is one line, through the transition helper from Chapter 9: `for (const tool of createTrailheadTools(deps)) await registerAgentTool(tool, { signal });`. The factory’s definitions stay flat data either way, which is what makes them unit-testable. What changes is the factory. In Chapter 10’s React version the dependencies come from the component tree, here they could come from anywhere. This is also the shape Chrome’s best-practices page now asks for under “Share the application service”: the UI, the WebMCP tools and the tests all go through one service for validation, permissions and side effects, so a tool never becomes a second, less careful entrance to your app.[^ch14-12]
 
 ### What to test
 
@@ -230,23 +234,23 @@ Chrome’s guide on building tools, a page I co-authored, adds two more habits t
 
 ## Layer 2: the browser contract
 
-Unit tests stop at the edge of your code. The next layer checks the part between your code and the agent: that the tool really registers, that `getTools()` lists it with the schema and annotations you meant, and that a call made through the browser comes back the way you expect.
+Unit tests stop at the edge of your code. The next layer checks the part between your code and the agent: that the tool really registers, that discovery lists it with the schema and annotations you meant, and that a call made through the browser comes back the way you expect.
 
-There are two ways to get WebMCP into a test browser, and the companion repository uses both. The first is a mock: a small script injected before the page loads that implements the API in plain JavaScript. Since December 2026 that mock has a decision to make, and it should make it explicitly. Either it implements both shapes (flat `document.modelContext.registerTool()` and `executeTool()` for Chrome’s trial, plus `window.toolManager.registerTool()` with `naturalLanguageProperties` and `tool.execute()` for the draft), or it labels itself a Chrome-shape mock and your dual-shape helper is only ever exercised down one branch. The first is better. A mock that accepts a tool without an `outputSchema` in the `toolManager` shape, or that returns plain dictionary objects from `getTools()`, will pass code that a real `Tool` object breaks. The second way is the real thing: Chromium launched with `--enable-features=WebMCPTesting`. Playwright’s bundled Chromium 156 accepts the switch, so the same test file can run against either, chosen by an environment variable. No build shipping `window.toolManager` was verified for this edition, and an experimental `WebMCPv2` flag in Chromium was reported in December without a verified named build.[^ch14-dec] The companion repository now carries both mocks. `fjord-table/dev/tool-manager-mock.js` sits beside the flat mock, and on 23 December 2026 a test against it proved that `registerAgentTool()` regroups a flat tool under `naturalLanguageProperties`, throws a `TypeError` when `description`, `inputSchema` or `outputSchema` is missing, registers a generic tool directly, and that a discovered tool's `execute()` and `executeDiscoveredTool()` resolve to JSON strings. Until you have recorded a build, a flag and a `typeof window.toolManager` result yourself, the mock is the only place the new shape runs in your tests. Say so in the test report.
+There are two ways to get WebMCP into a test browser, and the companion repository uses both. The first is a mock: a small script injected before the page loads that implements the API in plain JavaScript. Mock the specified API first, `window.toolManager`, `ToolSource` and `tool.execute()` resolving to a value, and add the trial API, `document.modelContext` with `getTools()` and `executeTool()` resolving to a JSON string, as the transition surface your helper branches on. A mock that only implements the trial API teaches your tests the outgoing contract.
 
-The test for Listing 14.8, later in this chapter, is written exactly that way. `tests/rum.test.js` loads a page that registers Trailhead’s tools, calls them from inside the page through `getTools()` and whichever execution call the surface offers, and runs once with the mock and once with Chromium’s own implementation. The two runs answer different questions. The mock tells you that your page uses the API as specified. Chromium tells you what will actually happen today. And the two disagree in more places than you might expect (Table 14.1).
+The test for Listing 14.8, later in this chapter, is written exactly that way. `tests/rum.test.js` loads a page that registers Trailhead’s tools, calls them from inside the page through discovery and whichever execution call the surface offers, and runs once with the mock and once with Chromium’s own implementation. The two runs answer different questions. The mock tells you that your page uses the API as specified. Chromium tells you what will actually happen today. And the two disagree in more places than you might expect (Table 14.1).
 
-One class of disagreement deserves its own paragraph, because it breaks test code rather than page code. From Chrome 160, `getTools()` returns `Tool` interface objects, not dictionaries. Read their fields explicitly, one attribute at a time. `JSON.stringify(tool)` returns `"{}"`, spreading a tool copies nothing, and `structuredClone(tool)` throws. Empty `inputSchema`, `outputSchema` and `annotations` members are `null`, not `undefined`, and the registering window is `tool.source`, not `tool.window`. Each `getTools()` call creates fresh objects for the same registration, and an object from an unregistered tool stays stale even if the same name registers again. So a contract test should fetch a fresh tool before every call, assert on named fields, and include one deliberate stale-object case that expects failure. Chapter 9’s Test Agent already fetches fresh objects, and Appendix E has the reader for the `source` rename.[^ch14-dec]
+One class of disagreement deserves its own paragraph, because it breaks test code rather than page code. Discovered tools are `Tool` interface objects, not dictionaries. Read their fields explicitly, one attribute at a time. `JSON.stringify(tool)` returns `"{}"`, spreading a tool copies nothing, and `structuredClone(tool)` throws. Empty `inputSchema`, `outputSchema` and `annotations` members are `null`, not `undefined`, and the registering window is `tool.source`, not `tool.window`. Each `getTools()` call creates fresh objects for the same registration, and an object from an unregistered tool stays stale even if the same name registers again. So a contract test should fetch a fresh tool before every call, assert on named fields, and include one deliberate stale-object case that expects failure. Chapter 9’s Test Agent already fetches fresh objects, and Appendix E has the reader for the `source` rename.[^ch14-dec]
 
-**Table 14.1 — Things a browser contract test should pin down: the 27 October 2026 draft against Chromium 156 (observed on 2 November 2026)**
+**Table 14.1 — Things a browser contract test should pin down: the specified API against Chromium 156’s trial API (observed on 2 November 2026)**
 
-| Behaviour | Draft (27 October 2026) | Chromium 156 (observed) |
+| Behaviour | Specified API | Chromium 156 trial API (observed) |
 |---|---|---|
 | A tool returns a plain string | JSON-serialized, so it arrives quoted (confirmed by an editor on 26 October, issue #361) | Arrives as the bare string |
 | A tool returns `undefined` | `OperationError` (issue #361 proposes the string `"null"` instead) | The string `"undefined"` |
 | A tool throws | `OperationError` | `UnknownError` |
 | Calling a tool that was unregistered | `NotFoundError` | `UnknownError` |
-| What `executeTool()` resolves to | A string (`Promise<DOMString>`) | A string, so parse it with `JSON.parse()` |
+| What execution resolves to | The JSON value (`tool.execute()`) | A JSON string (`executeTool()`), so parse it with `JSON.parse()` |
 | Invalid name, empty description, duplicate name | `InvalidStateError` | `InvalidStateError` |
 
 Sources: the specification’s IDL, execute steps and table of tool execution errors,[^ch14-14] and issue #361 for the serialization ruling.[^ch14-15] The Chromium column comes from the Fjord Table test suite in the companion repository, run against Chromium 156.0.8078.4 with WebMCPTesting on 14 and 15 October 2026 and again on 2 November 2026.[^ch14-16]
@@ -267,7 +271,7 @@ After #361, on this point WPT follows the browser and disagrees with the specifi
 
 ## Layer 3: calling tools the way a browser agent does
 
-A test that calls `executeTool()` from inside the page calls your tool the way an *in-page* agent would (Chapter 7). Chrome’s built-in agent and agent extensions don’t live in your page. They reach your tools through the browser. If you want a test that exercises that path, including the moment where a person clicks a button in your UI halfway through a call, you need to stand where the browser agent stands. The Chrome DevTools Protocol lets you do exactly that.
+A test that calls a tool from inside the page calls it the way an *in-page* agent would (Chapter 7). Chrome’s built-in agent and agent extensions don’t live in your page. They reach your tools through the browser. If you want a test that exercises that path, including the moment where a person clicks a button in your UI halfway through a call, you need to stand where the browser agent stands. The Chrome DevTools Protocol lets you do exactly that.
 
 ### The WebMCP domain
 
@@ -439,11 +443,11 @@ All three tests passed against Chromium 156, in October and again on 2 November 
 
 **A throw arrives with the exception.** A tool that threw `new Error('kaput')` produced a `toolResponded` with status `Error`, an empty `errorText` and an `exception` object whose description was the error’s message and stack trace, pointing at the line in the page that threw. That is far more useful in a test log than the `UnknownError` an in-page caller gets in Chromium 156 (Table 14.1).
 
-**Cancelling aborts the tool’s signal and fires `toolcancel`.** After `cancelInvocation`, the tool’s `signal` fired `abort`, `toolcancel` was dispatched on the page’s `document.modelContext`, and the protocol reported `Canceled`.
+**Cancelling aborts the tool’s signal.** After `cancelInvocation`, the tool’s `signal` fired `abort`; in the trial API `toolcancel` was also dispatched on the page’s `document.modelContext`, and the protocol reported `Canceled`.
 
 **Object results arrive as objects.** For a tool that returned `{ got: { x: 3 } }`, the `output` field of `toolResponded` was that object, not a JSON string. The protocol declares `output` as type `any`, so a different build could send a string. The driver passes it through unchanged.
 
-**`toolactivated` fired after `execute` had started.** The draft’s tool execute steps fire `toolactivated` at the page before the execute callback is invoked.[^ch14-14] In Chromium 156, the synchronous start of an `async execute` function ran *before* the page’s `toolactivated` listener. If you use the event to set up state that `execute` relies on, you will hit that difference. Use it for logging and UI hints, and not for setup.
+**In the trial API, `toolactivated` fired after `execute` had started.** The specified API has no lifecycle events; the trial event is a transition observation.[^ch14-14] In Chromium 156, the synchronous start of an `async execute` function ran *before* the page’s `toolactivated` listener. If you use the event to set up state that `execute` relies on, you will hit that difference. Use it for logging and UI hints, and not for setup.
 
 > **Still in flux:** *The protocol domain.* The `WebMCP` domain is marked experimental and lives only in the tip-of-tree version of the protocol, which changes with Chrome. As of the protocol roll of 31 October 2026 it was unchanged since the first edition.[^ch14-21] Its annotation names (`readOnly`, `consequential`) already differ from the page API’s (`readOnlyHint`, `consequentialHint`), and its `Annotation` type still has an `autosubmit` field for declarative tools, although the declarative API left the specification on 8 October 2026 with pull request #338 and now lives in its own explainer.[^ch14-23] The Chromium change that introduced the `Tool` interface also says that DevTools still identifies tools by name, and that moving it to IDs is follow-up work.[^ch14-18] Keep protocol access in one module, as Listing 14.3 does, so that a rename costs you one file. And keep a small set of in-page tests next to the protocol tests, because only those use a surface the specification defines.
 
@@ -451,7 +455,7 @@ The same driver should work for tools registered inside frames: every `Tool` in 
 
 ## Output-schema contract tests
 
-A schema contract test should exercise both sides of the model boundary. A matching result reaches the planner. A wrong type or missing required property becomes a clear validation error. A flat-shape tool without `outputSchema` remains callable, and a `toolManager`-shape registration without one is refused by your helper before it reaches the browser. Most importantly, the planner’s transcript contains no raw invalid result, including when validation fails. The Chapter 9 Test Agent uses `@cfworker/json-schema` for this check. WebMCP Extension PR #98 shows the same host-side placement. Chromium 156 tests only the API behavior available in that build. They do not verify Chrome 159.0.8140.0, Chrome 160 `Tool` objects, or any `toolManager` build.[^ch14-output-schema]
+A schema contract test should exercise both sides of the model boundary. A matching result reaches the planner. A wrong type or missing required property becomes a clear validation error. A trial-API tool without `outputSchema` remains callable, and a `toolManager`-shape registration without one is refused by your helper before it reaches the browser. Most importantly, the planner’s transcript contains no raw invalid result, including when validation fails. The Chapter 9 Test Agent uses `@cfworker/json-schema` for this check. WebMCP Extension PR #98 shows the same host-side placement. Chromium 156 tests only the API behavior available in that build. They do not verify Chrome 159.0.8140.0, Chrome 160 `Tool` objects, or any `toolManager` build.[^ch14-output-schema]
 
 ## Layer 4: evaluations against real models
 
@@ -746,7 +750,7 @@ export function beaconReporter(url) {
 }
 ```
 
-Registering an instrumented tool is a one-word change: `registerTool(instrumentTool(tool, report), { signal })`. The wrapper keeps the tool’s name, description, schema and annotations, so agents see exactly the same tool. Because every tool in this book follows Chapter 11’s result convention, one rule reads them all: a domain word such as Fjord Table’s `booked` counts as `ok`, and the four statuses for a call that fell short are recorded as they are, with their `code`. A site with its own result shape would change only the `FELL_SHORT` check.
+Registering an instrumented tool is a one-word change: `registerAgentTool(instrumentTool(tool, report), { signal })`. The wrapper keeps the tool’s name and `naturalLanguageProperties`, so agents see exactly the same tool. Because every tool in this book follows Chapter 11’s result convention, one rule reads them all: a domain word such as Fjord Table’s `booked` counts as `ok`, and the four statuses for a call that fell short are recorded as they are, with their `code`. A site with its own result shape would change only the `FELL_SHORT` check.
 
 `beaconReporter()` batches events and sends them with `navigator.sendBeacon()` when the page is hidden. The Beacon API exists for exactly this job: delivering analytics without blocking the page, including when the user is leaving.[^ch14-27]
 
@@ -762,9 +766,9 @@ Notice what the wrapper leaves out: the input and the output. Tool inputs are wh
 - **How long do calls take?** For a consequential tool, the duration includes the time the person spent looking at your confirmation dialog, which is worth tracking on its own.
 - **What happens after an agent call?** Joining tool events with your existing funnel (did a search lead to a booking, a cart to a checkout?) is the start of measuring agent-driven conversion, which Chapter 16 picks up.
 
-The page can also count activations without wrapping anything, by listening for `toolactivated` on `document.modelContext` in Chrome’s trial shape and on `window.toolManager` in the December draft shape.[^ch14-29] That is a reasonable way to count calls from code you don’t control, but it only tells you that a call started. The wrapper tells you how it ended.
+During the transition the page can also count activations without wrapping anything, by listening for the trial API’s `toolactivated` event on `document.modelContext`.[^ch14-29] The specified API removed the lifecycle events, so the wrapper is the durable way; the event only tells you that a call started. The wrapper tells you how it ended.
 
-> **Still in flux:** *Knowing who called.* Nothing in the 27 October 2026 draft tells your `execute` callback which agent is calling, or whether the caller is a browser agent, an extension or an in-page agent from another frame.[^ch14-2] Until that changes, your measurements count calls. Callers stay anonymous. Don’t try to infer the agent from the user agent string or from timing. You will be wrong often enough to mislead yourself.
+> **Still in flux:** *Knowing who called.* Nothing in the specified API tells your `execute` callback which agent is calling, or whether the caller is a browser agent, an extension or an in-page agent from another frame.[^ch14-2] Until that changes, your measurements count calls. Callers stay anonymous. Don’t try to infer the agent from the user agent string or from timing. You will be wrong often enough to mislead yourself.
 
 ## Sending what you learn back
 
@@ -774,7 +778,7 @@ WebMCP is in an origin trial so that its designers can learn from sites like you
 
 | What you found | Where it goes |
 |---|---|
-| The API shape itself: a missing feature, a confusing name, an unclear algorithm | An issue on the explainer and specification repository, `webmachinelearning/webmcp`[^ch14-30] |
+| The API itself: a missing feature, a confusing name, an unclear algorithm | An issue on the explainer and specification repository, `webmachinelearning/webmcp`[^ch14-30] |
 | Chrome behaving differently from the specification, or a crash | A Chromium bug, component `Blink>Agentic Platform>WebMCP`[^ch14-30][^ch14-31] |
 | Feedback on Chrome’s trial and early access to changes | Chrome’s early preview program and its mailing list[^ch14-30] |
 | Feedback on Edge’s trial | Edge’s trial page and the surveys Microsoft sends to registered participants[^ch14-32] |
@@ -802,7 +806,7 @@ Reports like this are short, can be checked in a minute and point at exactly one
 - The `debugging` annotation, available from Chrome 156 and defined in the 27 October 2026 draft, marks tools meant for developer tooling. It is a hint, not access control.
 - Write tools as data, built by factories that take their dependencies as arguments (Chrome’s “share the application service”), and unit-test `execute` directly in Node. Test every input the schema forbids, because the browser doesn’t validate input against `inputSchema`. Issue #92 on that question is still open, with October comments in favour of required, browser-validated schemas. Add “time travel” sequences and pin the spec revision, browser, agent and model of every run.
 - Browser contract tests should run against both a mock and Chromium with WebMCPTesting, and should assert on the result shapes your page controls, not on how the browser wraps strings, `undefined` and exceptions. That is where Chromium 156 and the draft differ, where an editor ruled for the specification on 26 October (issue #361), and where Chromium’s main branch already switched to specific `DOMException` types for Chrome 158.
-- Since December 2026 the mock has to declare its shape. Implement both the flat Chrome trial shape and the draft `toolManager` shape, or label it a Chrome-shape mock. Handle `getTools()` results as `Tool` objects: explicit field reads, `null` for absent members, `source` not `window`, no stringify, spread or clone, and a fresh object before every call. No `toolManager` build was verified for this edition. That branch is mock-tested in the companion repository since 23 December 2026, and mock-tested only, until you record a real build yourself.
+- Mock the specified API first, with the trial API as the transition surface your helper branches on. A trial-only mock teaches tests the outgoing contract.
 - The web-platform-tests `webmcp/` directory (51 imperative and 25 declarative test files on 2 November 2026) is both the browsers’ contract and a precise reference, but it can be wrong too. A WPT-style test page is the best bug report.
 - The experimental `WebMCP` domain of the DevTools Protocol, unchanged since October, lets a test call tools the way a browser agent does, cancel calls, and read results and exceptions. Combined with Playwright, it tests a consequential flow end to end, including the person’s click in your own dialog.
 - Evals score a model’s tool calls, and should also score the outcome. The first run of Fjord Table’s suite found a broken case (the model was fine), and showed that a perfect-looking trajectory can still book nothing. Run cases many times, across several models, test mid-chain failures, and treat five runs as a smoke test.
@@ -849,4 +853,4 @@ Chapter 15 steps back from your own code to the platform it runs on: which brows
 [^ch14-34]: webmachinelearning/webmcp pull request #373, merged 24 November 2026, and Chromium commit `dc7d570dff77eca05dae42b1fa6e3b816205a94f`, canary 160.0.8185.0 (Chromium Dash, retrieved 27 November 2026). The web-platform-tests `webmcp/` directory was not re-counted for this method. <https://github.com/webmachinelearning/webmcp/pull/373> <https://chromiumdash.appspot.com/commit/dc7d570dff77eca05dae42b1fa6e3b816205a94f>
 
 [^ch14-output-schema]: WebMCP PR #254 merged 2 November 2026; issue #92 remains open on validation; GoogleChromeLabs/webmcp-extension PR #98 shows host-side result checks. The task-supplied Chrome build is 159.0.8140.0; the book’s Playwright suites use Chromium 156 and were not run on 159. <https://github.com/webmachinelearning/webmcp/pull/254> <https://github.com/webmachinelearning/webmcp/issues/92> <https://github.com/GoogleChromeLabs/webmcp-extension/pull/98>
-[^ch14-dec]: December 2026 re-check, accessed 23 December 2026. Specification text through pull request #429 (22 December 2026) for `window.toolManager`, `naturalLanguageProperties`, `tool.execute()` and annotations nested in that dictionary. <https://webmachinelearning.github.io/webmcp/> Chrome for Developers, “WebMCP API updates” (updated 14 December 2026) for Chrome 160 `Tool` objects (`source`, `null` members, `JSON.stringify(tool)` returning `"{}"`, spread copying nothing, `structuredClone(tool)` throwing) and `waitForToolsUntil()` on `document.modelContext`. <https://developer.chrome.com/docs/ai/webmcp/updates> An experimental `WebMCPv2` flag in Chromium was reported in December. No named Chrome build shipping `window.toolManager` was primary-verified. This chapter’s listings were re-run on Chromium 156 on 23 December 2026 and passed, and the spec-shape helper path was exercised against a `toolManager` mock. They were not re-run against Chrome 159, Chrome 160 or a `toolManager` build.
+[^ch14-dec]: Checked 30 December 2026. WebMCP Draft Community Group Report dated 24 December 2026 and repository text through pull request #445 (29 December): `window.toolManager`, `naturalLanguageProperties`, enum annotations including `audienceHint`, `ToolSource`, `tool.execute()` resolving to a JSON value, lifecycle events removed by pull request #438 <https://webmachinelearning.github.io/webmcp/>. Chrome for Developers, “WebMCP API updates”, for the trial API in Chrome and Edge today <https://developer.chrome.com/docs/ai/webmcp/updates>.

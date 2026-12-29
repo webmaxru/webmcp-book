@@ -52,3 +52,7 @@ Register override: professional developer book. Blog scaffolding and named ficti
 `outputSchema` design: required inside `naturalLanguageProperties`, optional flat, cover every status/refusal path, do not synthesize a schema. This is the source of the helper throw policy. Enforcement issue #92 noted. Note `ch11-dec` added. No listing code changed.
 
 Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.
+
+## Specified-API rewrite (30 December 2026)
+
+Rewritten to teach the specified API first (`window.toolManager.registerTool(tool)`, `naturalLanguageProperties`, enum hints, `ToolSource`, `tool.execute()` JSON value), with the trial API in Chrome and Edge as the transition bridged by Listing 5.3's helper. One specification, breaking-renamed before shipping. Status checked 30 December 2026: origin trials in Chrome and Edge, targeting Chrome 162. Evidence: `editorial/fidelity-ledger-specified-api.md`. Dated Chromium 156 observations keep their dates; listings changed in this pass are pending demos-repository sync and retest (see VALIDATION.md).

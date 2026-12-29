@@ -10,7 +10,7 @@ Fjord Table is a page. Its tools live in a few module scripts, its booking view 
 
 Most of the web you’ll make agent-ready doesn’t look like that. It looks like Trailhead: a single-page store written in React, where “the page” is a tree of components that mount and unmount while the person searches, compares and checks out. State lives in stores that several components share, and the URL changes without a document ever reloading. In that world `registerTool()` raises questions Fjord Table never had to answer. Which component owns a tool? What happens to the tool when that component unmounts? What does React’s development mode do to code that registers something in an effect? And when an agent is halfway through a checkout and the person presses Back, who is responsible for the dialog that is still waiting for an answer?
 
-The framework does not change the API. What December 2026 changed is the API’s home. Chrome’s trial still registers a flat dictionary on `document.modelContext`, one object per document. The current draft registers on `window.toolManager`, with the agent-facing fields grouped under `naturalLanguageProperties`.[^ch10-dec] In both shapes a tool is removed by aborting a signal, and every call still arrives with its own cancellation signal. What a framework decides is who calls those methods, and when. This chapter keeps that decision in one place, so the shape conversion lives in the registration wrapper and nowhere else. This chapter gets the “who” and the “when” right. It ties registration to component and dependency-injection lifecycles, keeps tools thin over existing application logic, lets the set of tools follow the route, unregisters without breaking calls that are already running, and keeps the agent and the person in step about what changed.
+The framework does not change the API. The specified API registers on `window.toolManager`, with the agent-facing fields grouped under `naturalLanguageProperties`; the trial API in Chrome and Edge today registers flat tools on `document.modelContext`. Chapter 5’s helper is the one place that knows the difference, and every hook in this chapter goes through it.
 
 The main example is Trailhead, the outdoor-gear store that runs through Parts III to VI. Table 10.1 lists the tools it ends this chapter with, and where each one lives.
 
@@ -32,10 +32,10 @@ Later, this chapter looks at Vue briefly, and then leaves React for Angular, whi
 
 Before reaching for a library, it helps to see the whole job. A component that offers a tool has to do five things:
 
-1. **Detect support.** Do nothing where neither registration home exists (`window.toolManager` in the December draft, `document.modelContext` in Chrome’s trial), so the component still works as an ordinary UI.
+1. **Detect support.** Do nothing where neither API exists (`window.toolManager` in the specified API, `document.modelContext` in the trial API), so the component still works as an ordinary UI.
 2. **Register on mount and unregister on unmount.** The tool should exist exactly as long as the component that can honour it.
-3. **Re-register when what the agent reads changes.** A tool’s name, description and schema are loaded into the model’s context when the agent observes the page. The explainer says that to change them you unregister the tool and register it again, and each step fires a `toolchange` event.[^ch10-5]
-4. **Don’t re-register when nothing the agent reads has changed.** Components re-render all the time. If every render produced a new registration, the agent would see a stream of `toolchange` events, and a call could land on a tool that was replaced a moment ago.
+3. **Re-register when what the agent reads changes.** A tool’s name, description and schema are loaded into the model’s context when the agent observes the page. The explainer says that to change them you unregister the tool and register it again, and each step notifies watching `ToolSource`s with a `change` event (the trial API fires `toolchange`).[^ch10-5]
+4. **Don’t re-register when nothing the agent reads has changed.** Components re-render all the time. If every render produced a new registration, the agent would see a stream of change events, and a call could land on a tool that was replaced a moment ago.
 5. **Run calls against current state.** When the agent calls the tool, the handler should see the props and state of the latest render, not of the render in which the tool was first registered.
 
 Points 4 and 5 pull against each other. The `execute` function a component defines is a new closure on every render, and it closes over that render’s state. Register that closure once, and calls see stale state. Register every new closure, and you churn. The explainer points at the way out: the browser holds on to whatever function you passed, and as long as the name, description and schema stay accurate, that function can delegate to another one that the application changes over time.[^ch10-5]
@@ -47,17 +47,19 @@ Listing 10.1 does all five in about thirty lines. You won’t ship it (the packa
 ```ts
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
+// The specified tool form (Chapter 5). The helper adapts it to the
+// trial API in Chrome and Edge today.
 export interface AgentTool {
   name: string;
-  title?: string;
-  description: string;
-  inputSchema: object;
-  outputSchema: object;
-  annotations?: WebMCP.ToolAnnotations;
+  naturalLanguageProperties: {
+    title?: string;
+    description: string;
+    inputSchema: object;
+    outputSchema: object;
+    annotations?: WebMCP.ToolAnnotations;
+  };
   execute: (input: Record<string, unknown>, options: { signal: AbortSignal }) => unknown;
 }
-
-// The December draft's registration home. Chrome's trial has no toolManager.
 interface ToolManagerLike {
   registerTool(tool: object, options?: object): Promise<undefined>;
 }
@@ -69,26 +71,19 @@ export function useAgentTool(tool: AgentTool, enabled = true): void {
   useLayoutEffect(() => { latest.current = tool; });
 
   // ② Re-register only when what the agent reads changes.
-  const metadata = JSON.stringify(
-    [tool.name, tool.title, tool.description, tool.inputSchema, tool.outputSchema, tool.annotations]);
+  const metadata = JSON.stringify([tool.name, tool.naturalLanguageProperties]);
 
   useEffect(() => {
-    const toolManager = (window as { toolManager?: ToolManagerLike }).toolManager;
-    const modelContext = document.modelContext;
-    if (!enabled || (!toolManager && !modelContext)) return;  // ③ progressive enhancement
-    const { name, title, description, inputSchema, outputSchema, annotations } = latest.current;
+    if (!enabled || !hasWebMCP()) return;  // ③ progressive enhancement
+    const { name, naturalLanguageProperties } = latest.current;
     const execute = (input: unknown, options: { signal: AbortSignal }) =>
       latest.current.execute(input as Record<string, unknown>, options);
     const controller = new AbortController();
-    // Dual shape: regroup for toolManager, stay flat for Chrome's trial.
-    const registration = toolManager
-      ? toolManager.registerTool(
-          { name, execute,
-            naturalLanguageProperties: { title, description, inputSchema, outputSchema, annotations } },
-          { signal: controller.signal })
-      : modelContext!.registerTool(
-          { name, title, description, inputSchema, outputSchema, annotations, execute },
-          { signal: controller.signal });
+    // registerAgentTool is Listing 5.3's helper: specified API first,
+    // trial API in Chrome and Edge today.
+    const registration = registerAgentTool(
+      { name, naturalLanguageProperties, execute },
+      { signal: controller.signal });
     registration
       .catch((error: unknown) => {
         if (!controller.signal.aborted) console.warn(`registerTool("${name}") failed`, error);
@@ -102,9 +97,9 @@ export function useAgentTool(tool: AgentTool, enabled = true): void {
 
 ② The effect’s dependency is a serialized copy of the agent-facing metadata. A re-render that changes only state leaves that string the same, and nothing is re-registered. A new description produces a new string, and React runs the cleanup (unregister) and then the effect again (register).
 
-③ Without either registration home the hook does nothing, and the component renders as it always did. With one, the same flat `AgentTool` definition is regrouped for `window.toolManager` or passed through to `document.modelContext`. That branch is Chapter 9’s `registerAgentTool()` idea inside the hook, and it is the only place in the app that should know both shapes exist. Note what the interface now requires. `inputSchema` and `outputSchema` are no longer optional, because both are required inside `naturalLanguageProperties` for an agent-visible tool in the December draft. A tool that cannot state its result shape is not ready to register in that shape (Chapter 11).
+③ Without either API the hook does nothing, and the component renders as it always did. With one, the same `AgentTool` definition, written in the specified form, goes through Listing 5.3’s helper. That branch is Chapter 9’s `registerAgentTool()` idea inside the hook, and it is the only place in the app that should know both shapes exist. Note what the interface now requires. `inputSchema` and `outputSchema` are no longer optional, because both are required inside `naturalLanguageProperties` for an agent-visible tool in the current draft. A tool that cannot state its result shape is not ready to register in that shape (Chapter 11).
 
-④ The cleanup aborts the registration signal. This is the only way to unregister a tool. The specification has no `unregisterTool()`: aborting the signal passed in the options removes the tool and fires `toolchange`.[^ch10-2]
+④ The cleanup aborts the registration signal. This is the only way to unregister a tool. The specification has no `unregisterTool()`: aborting the signal removes the tool and notifies watchers.[^ch10-2]
 
 ### What StrictMode does to registration
 
@@ -120,7 +115,7 @@ The first version of Listing 10.1 copied the metadata out of the serialized stri
 
 Since 30 October 2026 Chrome’s best-practices page (I’m one of its co-authors) has a short list of architectural constraints, and the first one is about registration: “The page must expose either the complete tool surface or none of it. Roll back the whole batch on failure instead of leaving half a workflow callable.”[^ch10-1]
 
-A hook per tool doesn’t give you that for free. Each hook registers its own tool, so if one registration fails (a name that is already taken, for example), its siblings stay registered. The raw API makes the batch version easy in either shape, though, because one `AbortSignal` can be passed to several `registerTool()` calls, flat or regrouped. In a quick probe in Chromium 156, two tools registered with the same signal disappeared together when it was aborted. A batch of two in which the second name was already taken got one fulfilled promise and one rejected with an `InvalidStateError`, and aborting the shared signal removed the tool that had made it in. So an all-or-nothing hook is Listing 10.1 with an array: one controller, every registration on its signal, and `controller.abort()` as soon as any of the promises rejects.
+A hook per tool doesn’t give you that for free. Each hook registers its own tool, so if one registration fails (a name that is already taken, for example), its siblings stay registered. The raw API makes the batch version easy, though, because one `AbortSignal` can be passed to several `registerTool()` calls, flat or regrouped. In a quick probe in Chromium 156, two tools registered with the same signal disappeared together when it was aborted. A batch of two in which the second name was already taken got one fulfilled promise and one rejected with an `InvalidStateError`, and aborting the shared signal removed the tool that had made it in. So an all-or-nothing hook is Listing 10.1 with an array: one controller, every registration on its signal, and `controller.abort()` as soon as any of the promises rejects.
 
 Trailhead doesn’t need that. Its four app-wide tools don’t form a workflow that breaks when one of them is missing: search is useful without a cart, and the cart is useful without a comparison. The one step that does depend on the others, `checkout`, lives on its own page with its own lifetime, as the cart page shows later in this chapter. If your tools only make sense together (a wizard with a `start_return` and a `confirm_return`, say), register them as one batch.
 
@@ -144,7 +139,7 @@ Sources: the npm registry entries for each package, read on 14 October 2026 and 
 
 Where do the two hooks really differ? In what happens to your return value. Chrome’s hook turns a returned string into an MCP `content` block, serializes an object or array into a text block, wraps a thrown error (or a returned `Error`) as an `isError` result, and turns `undefined` into an empty `content` list.[^ch10-11] `usewebmcp` hands your return value to the browser untouched, except that `undefined` becomes `null`, because the browser can’t serialize `undefined`.[^ch10-12] Both register on mount, unregister on unmount, support `enabled`, and read the latest `execute` at call time without re-registering.
 
-Trailhead stays on `usewebmcp` in this edition, for three reasons. One December caveat comes first. The package versions in Table 10.2 were checked on 2 November 2026, before the `toolManager` move, and this edition did not re-read `usewebmcp`, Chrome’s hook, VueUse or Angular to see whether any of them registers in the new shape or supplies the now-required `outputSchema`. Until you check the version you pin, treat framework packages as flat-shape code and keep Listing 10.1’s wrapper as your migration path. Its results are exactly the plain objects Chapter 5 described and Chapter 11 designs, with no envelope around them. It infers TypeScript types from the schema, which Listing 10.2 relies on. And it supports `exposedTo`, for the cross-origin case Chapter 7 covers, which Chrome’s hook doesn’t offer. None of these is a verdict on Chrome’s hook. If you prefer `use-webmcp-tool`, the thin-wrapper design in the next section means the switch touches the files that call the hook and nothing else, and the tests that parse results would need to unwrap one `content` block.
+Trailhead stays on `usewebmcp` in this edition, for three reasons. One caveat comes first. The package versions in Table 10.2 were checked on 2 November 2026, before the `toolManager` move, and this edition did not re-read `usewebmcp`, Chrome’s hook, VueUse or Angular to see whether any of them registers in the new shape or supplies the now-required `outputSchema`. Until you check the version you pin, treat framework packages as trial-API code and keep Listing 10.1’s wrapper as your migration path. Its results are exactly the plain objects Chapter 5 described and Chapter 11 designs, with no envelope around them. It infers TypeScript types from the schema, which Listing 10.2 relies on. And it supports `exposedTo`, for the cross-origin case Chapter 7 covers, which Chrome’s hook doesn’t offer. None of these is a verdict on Chrome’s hook. If you prefer `use-webmcp-tool`, the thin-wrapper design in the next section means the switch touches the files that call the hook and nothing else, and the tests that parse results would need to unwrap one `content` block.
 
 > **Still in flux:** All the React integrations are community or experimental code that follows a draft specification. The hook Chrome’s documentation points to changed once already, the day after the text of this book’s first edition was finished. `usewebmcp` moved a whole feature set to another package in its 6.0 release and shipped four releases in the week before 14 October 2026. Pin exact versions, read the changelog before upgrading, and keep your tool logic out of the hook call, so that swapping one hook for another touches a single file.[^ch10-3] [^ch10-8] [^ch10-11]
 
@@ -167,17 +162,21 @@ export function AgentTools() {
 
   useWebMCP({
     name: 'search_products',
+    naturalLanguageProperties: {
     description: 'Search the Trailhead catalog of outdoor gear. Returns matching products with SKU, name, price in NOK, rating and stock status.',
     inputSchema: searchProductsSchema,
-    annotations: { readOnlyHint: true },
+    annotations: { effectHint: 'none' },
+    },
     execute: searchProductsTool,
   });
 
   useWebMCP({
     name: 'compare_products',
+    naturalLanguageProperties: {
     description: 'Compare 2 to 4 products side by side by price, rating, weight and stock. Also shows the comparison to the user.',
     inputSchema: compareProductsSchema,
-    annotations: { readOnlyHint: true },
+    annotations: { effectHint: 'none' },
+    },
     execute: (input) => {
       const result = compareProductsTool(input);
       if (!('error' in result)) navigate(`/compare?skus=${input.skus.join(',')}`);
@@ -187,15 +186,19 @@ export function AgentTools() {
 
   useWebMCP({
     name: 'add_to_cart',
+    naturalLanguageProperties: {
     description: 'Add a product to the shopping cart by SKU. Returns the updated item count and total.',
     inputSchema: addToCartSchema,
+    },
     execute: addToCartTool,
   });
 
   useWebMCP({
     name: 'get_cart',
+    naturalLanguageProperties: {
     description: 'Read the current shopping cart: lines, item count and total in NOK.',
-    annotations: { readOnlyHint: true },
+    annotations: { effectHint: 'none' },
+    },
     execute: getCartTool,
   });
 
@@ -354,9 +357,11 @@ export function CartPage() {
   // A view-scoped, consequential tool: it exists only on this page, and only with items in the cart.
   useWebMCP({
     name: 'checkout',
+    naturalLanguageProperties: {
     description: 'Place the order for everything in the cart. The user must confirm in the page\'s own dialog; nothing is ordered until they click "Place order". Returns the order ID, status "cancelled_by_user" if the user declines, or status "refused" if the cart changed before they confirmed.',
-    annotations: { consequentialHint: true },
+    annotations: { effectHint: 'consequential' },
     enabled: cart.itemCount > 0,
+    },
     execute: (_input, { signal }) => checkout(signal),
   });
 
@@ -516,47 +521,42 @@ An agent works from snapshots. The specification’s non-normative section on pa
 
 **A read-only tool answers “what is the state now?”.** `get_cart` costs little, can be called at any time, and reflects changes the person made by hand. Chrome’s best practices add a related point: agents may rely on the interface to plan their next steps, so “update the interface state after functions are completed”. The newer list puts it even more strictly: “Only resolve a tool execution with success when the output matches the application state.”[^ch10-1] Trailhead’s tools change the same store the UI renders, so by the time a tool returns, the screen already matches.
 
-**The tool set itself is information.** When `checkout` appears or disappears, the browser fires `toolchange`, and agents and in-page tool consumers that listen for it refresh their list.[^ch10-5] A tool’s availability tells the agent what is possible right now. `enabled: cart.itemCount > 0` says “there is something to check out” without a single word of description.
+**The tool set itself is information.** When `checkout` appears or disappears, watching `ToolSource`s fire `change` (the trial API fires `toolchange`), and agents and in-page tool consumers that listen for it refresh their list.[^ch10-5] A tool’s availability tells the agent what is possible right now. `enabled: cart.itemCount > 0` says “there is something to check out” without a single word of description.
 
 **Descriptions stay still.** Don’t put live state, such as a cart total or a count of results, into a description. Every change would mean unregistering and registering again, with a `toolchange` each time, and the model would read the new description only when it next observed the page anyway.[^ch10-5] Put state in results and read tools, and keep re-registration for real changes to what a tool is or does, such as a language switch. The test page for Listing 10.1 shows the difference: three clicks that change state produce zero `toolchange` events, while switching the description to Norwegian produces an unregistration and a registration.
 
 ### And telling the person what the agent did
 
-State sync runs the other way too. When an agent adds a sleeping bag to the cart, the person should be able to see that it happened, and who did it. Two events exist for this. In Chrome’s trial shape they are dispatched at `document.modelContext`. In the December draft `toolactivated` (“when the execution of a tool begins”) and `toolcancel` (“when the execution of a tool is cancelled”) live on `window.toolManager`, while `toolchange` stays on `document.modelContext`.[^ch10-16][^ch10-dec] Each carries the tool’s name in `toolName`. Listing 10.8 listens on both homes and turns the events into a small status pill.
+State sync runs the other way too. When an agent adds a sleeping bag to the cart, the person should be able to see that it happened, and who did it. The specified API has no lifecycle events for this, so the page observes its own tools: wrap `execute`, or report from inside it, as Chapter 6 showed. The trial API in Chrome and Edge also fires `toolactivated` and `toolcancel` at `document.modelContext`; Listing 10.8 uses the wrapper, which works in both.
 
 **Listing 10.8** `trailhead-react/src/agent/AgentActivity.tsx` — showing the person what the agent is doing
 
 ```tsx
 import { useEffect, useState } from 'react';
 
-// Shows the person what the agent just did, using the toolactivated and toolcancel events.
+// Shows the person what the agent just did. The specified API has no
+// lifecycle events, so tools report through this tiny bus from inside
+// their execute wrappers (Chapter 6). The trial API's toolactivated
+// and toolcancel events can feed the same bus during the transition.
+const listeners = new Set<(message: string) => void>();
+export function reportAgentActivity(message: string) {
+  for (const listener of listeners) listener(message);
+}
+
 export function AgentActivity() {
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    // toolactivated/toolcancel: document.modelContext in Chrome's trial,
-    // window.toolManager in the December draft. Listen on both homes.
-    const targets = [(window as { toolManager?: EventTarget }).toolManager, document.modelContext]
-      .filter((t): t is EventTarget => !!t);
-    if (targets.length === 0) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const show = (text: string) => {
       setMessage(text);
       clearTimeout(timer);
       timer = setTimeout(() => setMessage(null), 4000);
     };
-    const onActivated = (e: WebMCP.ToolActivatedEvent) => show(`Agent is using ${e.toolName}`);
-    const onCancel = (e: WebMCP.ToolCancelEvent) => show(`Agent cancelled ${e.toolName}`);
-    for (const target of targets) {
-      target.addEventListener('toolactivated', onActivated as EventListener);
-      target.addEventListener('toolcancel', onCancel as EventListener);
-    }
+    listeners.add(show);
     return () => {
       clearTimeout(timer);
-      for (const target of targets) {
-        target.removeEventListener('toolactivated', onActivated as EventListener);
-        target.removeEventListener('toolcancel', onCancel as EventListener);
-      }
+      listeners.delete(show);
     };
   }, []);
 
@@ -564,11 +564,11 @@ export function AgentActivity() {
 }
 ```
 
-Chromium 156 dispatches both events. `toolactivated` arrives as a `ToolActivatedEvent` when a call starts, and `toolcancel` as a `ToolCancelEvent` when the caller aborts. Figure 10.3 is a screenshot from the test run: an agent has added two products, the person has opened the cart, and the agent has called `checkout`. The pill names the tool, and the order waits for the person’s click.
+In the Chromium 156 test run the status pill reported the agent’s call the same way, fed by the trial events. Figure 10.3 is a screenshot from that run: an agent has added two products, the person is asked to confirm checkout, and the pill says which tool the agent is using.
 
 ![Figure 10.3 — Trailhead in Chromium 156 with WebMCPTesting, after an agent called checkout. The page’s own dialog asks the person to confirm, and the status pill (bottom right) says which tool the agent is using.](images/figure-10-3.png)
 
-> **Still in flux:** `toolactivated` and `toolcancel` were in the 27 October 2026 draft on `document.modelContext`, and Chromium 156 fires both there. Chrome’s documentation adds that both events are not cancelable, and that `window.ontoolactivated` and `window.ontoolcancel` are not supported from Chrome 156. The December draft moved the handlers to `window.toolManager`.[^ch10-dec] There is no matching “completed” event in either shape, so a pill like Listing 10.8’s has to fade on a timer, or your own `execute` wrappers have to report completion. Treat the events as a convenience for the UI. The source of truth for what happened is still the tool’s result.[^ch10-16] [^ch10-22]
+> **Still in flux:** `toolactivated` and `toolcancel` are trial-surface events. They entered the specification in September 2026 and were removed again on 23 December (pull request #438); Chromium fires them at `document.modelContext`. Build the pill on your own wrapper, and treat the events as a transition convenience.
 
 ## Vue: a composable
 
@@ -607,6 +607,7 @@ export const appConfig: ApplicationConfig = {
     provideExperimentalWebMcpTools([                      // app-wide: registered for the app's lifetime
       {
         name: 'search_products',
+        naturalLanguageProperties: {
         description: 'Search the Trailhead catalog of outdoor gear. Returns matching products with SKU, name, price in NOK, rating and stock status.',
         inputSchema: {
           type: 'object',
@@ -618,7 +619,8 @@ export const appConfig: ApplicationConfig = {
           required: ['query'],
           additionalProperties: false,
         },
-        annotations: { readOnlyHint: true },
+        annotations: { effectHint: 'none' },
+        },
         execute: ({ query, category, maxPrice }) => {
           if (typeof query !== 'string') return { status: 'error', code: 'INVALID_ARGUMENT', message: 'query must be a string.' };
           if (category !== undefined && !CATEGORIES.includes(category)) {
@@ -654,9 +656,11 @@ export const routes: Routes = [
       provideExperimentalWebMcpTools([   // registered while /cart is active
         {
           name: 'get_cart',
+          naturalLanguageProperties: {
           description: 'Read the current shopping cart: lines and total in NOK.',
           inputSchema: { type: 'object', properties: {} },
-          annotations: { readOnlyHint: true },
+          annotations: { effectHint: 'none' },
+          },
           execute: () => inject(CartService).snapshot(),
         },
       ]),
@@ -735,7 +739,7 @@ Notice also what the inferred schema lacks: descriptions. The field names are al
 
 A single-page route change does not create a new document. The tools that belonged to the previous route have to be aborted, and the tools for the next route have to be registered, and both steps are asynchronous. An observation taken in the middle of that sees a catalog that is neither route. `toolchange` fires for each registration and each unregistration. It does not say that the batch is finished.
 
-`waitForToolsUntil()` does. Listing 10.12 aborts the previous controller, registers the next route’s tools with `Promise.allSettled()` through the same dual-shape regrouping as Listing 10.1, and passes that promise to `waitForToolsUntil?.()` on whichever home offers it. In that new batch, a rejected `registerTool()` leaves the tools that succeeded registered. The optional call is there because Chrome exposes the method on `document.modelContext` starting in 160.0.8185.0, while the December draft puts it on `window.toolManager`.[^ch10-25][^ch10-dec] On an earlier build with neither method, the call is skipped and registration still happens.
+`waitForToolsUntil()` does. Listing 10.12 aborts the previous controller, registers the next route’s tools with `Promise.allSettled()` through the same transition conversion as Listing 10.1, and passes that promise to `waitForToolsUntil?.()` on whichever home offers it. In that new batch, a rejected `registerTool()` leaves the tools that succeeded registered. The optional call is there because Chrome exposes the method on `document.modelContext` starting in 160.0.8185.0, while the current draft puts it on `window.toolManager`.[^ch10-25][^ch10-dec] On an earlier build with neither method, the call is skipped and registration still happens.
 
 `Promise.all()` is the wrong promise to pass. It rejects at the first `registerTool()` failure, and a rejection has settled, so agents can be told the tools are ready while the rest of the route is still registering. `Promise.allSettled()` waits for every call. It leaves the tools that succeeded in place, which is what Listing 10.12 does. A route that must be all or nothing should abort the controller inside the same promise, which is what Listing 5.7 does, and pass that promise. A retry belongs in there too. A retry started after the promise has settled is a new gap, and it needs its own call.
 
@@ -746,23 +750,35 @@ The hooks in this chapter (`useWebMCP`, Vue’s composable, Angular’s route pr
 ```js
 let controller;
 
-// Dual-shape registration, as in Chapter 9: flat on document.modelContext
-// (Chrome's trial), regrouped on window.toolManager (December draft).
-function registerAgentTool(tool, options) {
-  if (typeof window.toolManager?.registerTool === 'function') {
-    const { name, title, description, inputSchema, outputSchema, annotations, execute } = tool;
-    if (!description || !inputSchema || !outputSchema) {
-      throw new TypeError(
-        `Tool "${name}" needs description, inputSchema and outputSchema ` +
-        'to be exposed to an agent in the toolManager shape');
-    }
+// Transition registration, as in Listing 5.3: write the specified tool,
+// register on window.toolManager where present, adapt to the trial API
+// in Chrome and Edge today.
+function registerAgentTool(tool, options = {}) {
+  const { signal, exposedToOrigins = [] } = options;
+  if (window.toolManager?.registerTool) {
     return window.toolManager.registerTool({
-      name,
-      naturalLanguageProperties: { title, description, inputSchema, outputSchema, annotations },
-      execute
-    }, options);
+      ...tool, exposedToOrigins, ...(signal ? { signal } : {}),
+    });
   }
-  return document.modelContext.registerTool(tool, options);
+  const nl = tool.naturalLanguageProperties;
+  if (!nl) throw new TypeError(`Tool "${tool.name}" is generic and has no trial equivalent`);
+  const { title, description, inputSchema, outputSchema, annotations } = nl;
+  return document.modelContext.registerTool({
+    name: tool.name,
+    ...(title ? { title } : {}),
+    description, inputSchema, outputSchema,
+    ...(annotations ? { annotations: trialAnnotations(annotations) } : {}),
+    execute: tool.execute,
+  }, { signal, exposedTo: exposedToOrigins });
+}
+
+function trialAnnotations(annotations) {
+  return {
+    readOnlyHint: annotations.effectHint === 'none',
+    consequentialHint: annotations.effectHint === 'consequential',
+    untrustedContentHint: annotations.outputTrustHint === 'untrusted',
+    ...(annotations.audienceHint === 'developer' ? { debugging: true } : {}),
+  };
 }
 
 export function onRouteChange(route) {
@@ -776,12 +792,12 @@ export function onRouteChange(route) {
     registerAgentTool(tool, { signal: controller.signal })
   ));
 
-  // waitForToolsUntil lives with registration: toolManager in the draft,
-  // document.modelContext in Chrome 160. A synchronous InvalidStateError
-  // or NotAllowedError must not skip the return.
+  // waitForToolsUntil lives on window.toolManager in the specified API
+  // (document.modelContext in the trial API). A synchronous
+  // InvalidStateError or NotAllowedError must not skip the return.
   const home = window.toolManager ?? document.modelContext;
   try {
-    home.waitForToolsUntil?.(toolsUpdated);
+    home?.waitForToolsUntil?.(toolsUpdated);
   } catch (err) {
     if (err?.name !== 'InvalidStateError' && err?.name !== 'NotAllowedError') throw err;
   }
@@ -789,13 +805,13 @@ export function onRouteChange(route) {
 }
 ```
 
-Listing 10.12 assumes a registration home is already there, which is the same assumption as a route handler that calls `registerTool()` directly. Route tools are flat definitions with an `outputSchema`, as Listing 10.1’s interface now requires, and the helper regroups them when the draft shape is present. It returns the `Promise.allSettled()` promise. The `try` catches `InvalidStateError` and `NotAllowedError`. `waitForToolsUntil()` throws them synchronously, before it records the promise. Without that `try`, either throw would exit `onRouteChange` after the new `registerTool()` calls had started, and the caller would not receive the promise. The `catch` rethrows any other exception. Its December dual-shape form ran on 23 December 2026 in this chapter's demo suite on Chromium 156, in the flat shape, and the suite passed. The regrouping branch was exercised against a `toolManager` mock in the Fjord Table demo, not in a Chrome build (Chapter 14).
+Listing 10.12 assumes an API is already there, which is the same assumption as a route handler that calls `registerTool()` directly. Route tools are written in the specified form, and the helper adapts them for the trial API. It returns the `Promise.allSettled()` promise. The `try` catches `InvalidStateError` and `NotAllowedError`. `waitForToolsUntil()` throws them synchronously, before it records the promise. Without that `try`, either throw would exit `onRouteChange` after the new registration calls had started, and the caller would not receive the promise. The `catch` rethrows any other exception.
 
 ## Server rendering and other frameworks
 
 Two more situations deserve a paragraph each.
 
-**Server rendering.** Both registration homes exist only in a browser, and only in a secure context. The MCP-B framework guide’s advice holds for any server-rendered app: mount tool hooks only in client-rendered components, and run anything that touches `document`, `window` or page state on the client. `usewebmcp` keeps its `'use client'` directive and doesn’t register tools during a server render.[^ch10-13]
+**Server rendering.** Both APIs exist only in a browser, and only in a secure context. The MCP-B framework guide’s advice holds for any server-rendered app: mount tool hooks only in client-rendered components, and run anything that touches `document`, `window` or page state on the client. `usewebmcp` keeps its `'use client'` directive and doesn’t register tools during a server render.[^ch10-13]
 
 **Other frameworks.** Chrome’s imperative-API page now names three frameworks: React, Vue and Angular.[^ch10-8] For everything else, the MCP-B guide suggests using the WebMCP API “with that framework’s native lifecycle guidance”.[^ch10-13] The five jobs at the start of this chapter are that guidance in framework-neutral form: detect, register on mount, abort on unmount, re-register only on metadata changes, and call through to current state. Any framework with a mount hook and a cleanup hook can do all five, and Listing 10.1 shows the shape to copy.
 
@@ -810,7 +826,7 @@ Chapter 11 steps back from mechanics to design. Trailhead’s tools work, but ar
 ## Chapter summary
 
 - In a framework, what changes is who calls the API and when. A component or injector that offers a tool must detect support, register on mount, unregister on unmount, re-register only when the agent-facing metadata changes, and run calls against current state. Since December 2026 the registration wrapper also owns the shape conversion: flat on `document.modelContext` for Chrome’s trial, regrouped under `naturalLanguageProperties` on `window.toolManager` for the draft, with `outputSchema` required in that shape.
-- The trick behind every hook is a stable registered function that delegates to the latest render’s `execute`. Re-registering on every render churns `toolchange` events, and registering once without delegation gives calls stale state.
+- The trick behind every hook is a stable registered function that delegates to the latest render’s `execute`. Re-registering on every render churns change events, and registering once without delegation gives calls stale state.
 - React’s StrictMode registers, aborts and registers again in one tick. That works because abort steps run synchronously: in Chromium 156 the first promise rejects with `AbortError`, and the tool is listed once. Test against a real browser as well as a mock. Chromium rejects `inputSchema: null` with a `TypeError`, which a lenient mock missed.
 - If your tools only make sense together, register them as one batch: one shared signal, aborted as soon as any registration fails. That is what Chrome’s “register tools all at once” asks for.
 - Chrome’s documentation names `use-webmcp-tool` for React (since 16 October 2026) and `@vueuse/core` for Vue. Trailhead uses the community `usewebmcp` 6.0.3, which passes results through untouched, infers input types and supports `exposedTo`. Pin versions, and keep tool logic out of the hook call.
@@ -818,7 +834,7 @@ Chapter 11 steps back from mechanics to design. Trailhead’s tools work, but ar
 - Let the route decide view-specific tools, but make static registration the default, as Chrome recommends. Trailhead ties only `checkout` to a view, and `enabled` hides it while the cart is empty. On a route change, Listing 10.12 aborts the previous route’s controller, registers the next route with `Promise.allSettled()`, and passes that promise to `waitForToolsUntil?.()`, so an observation does not land between the old catalog and the new one. A tool that registered successfully stays registered when a sibling `registerTool()` rejects. Rolling that partial batch back is Listing 5.7: abort the controller inside the same promise. The `try` catches the synchronous `InvalidStateError` or `NotAllowedError` from `waitForToolsUntil()`, and `onRouteChange` still returns the batch promise.
 - Unregistering never cancels a running call. Only the execution signal does. Anything an in-flight call depends on, such as a pending confirmation, must outlive the component that registered the tool. Honour the execution signal by closing dialogs and rejecting.
 - Bind a consequential step to the exact state the person confirmed, and refuse it when that state changed. Know where your commit point is: an abort that arrives after it doesn’t undo anything.
-- Tell the agent what changed through return values, read-only tools and the tool set itself, and keep descriptions free of live state. Tell the person what the agent did with `toolactivated` and `toolcancel`, listening on both event homes (`document.modelContext` in Chrome’s trial, `window.toolManager` in the December draft).
+- Tell the agent what changed through return values, read-only tools and the tool set itself, and keep descriptions free of live state. Tell the person what the agent did with `toolactivated` and `toolcancel`, listening on both event homes (`document.modelContext` in Chrome’s trial, `window.toolManager` in the current draft).
 - Angular 22.2 ships experimental WebMCP support: `provideExperimentalWebMcpTools()` for app-wide and route-scoped tools (with `withAutoCleanupInjectors()`), `declareExperimentalWebMcpTool()` for services, and Signal Forms that become tools with an inferred schema and validation errors returned to the agent.
 
 ## Notes
@@ -844,8 +860,7 @@ Chapter 11 steps back from mechanics to design. Trailhead’s tools work, but ar
 [^ch10-19]: `@angular/core` and `@angular/forms` 22.2.2 on npm (published 8 October 2026), type definitions for `provideExperimentalWebMcpTools`, `declareExperimentalWebMcpTool` (`@experimental`), the tool `Annotations` interface (`@experimental 22.2`) and the `experimentalWebMcpTool` form option. Version 22.2.4 was published on 29 October 2026. <https://www.npmjs.com/package/@angular/core>
 [^ch10-20]: angular/angular pull requests #69720 “Update WebMCP tool registration to be asynchronous” (merged 10 July 2026), #70258 “refactor(core): pass AbortSignal to WebMCP tools to handle cancellation” (merged 19 August 2026), #70496 “WebMCP annotations” (merged 1 September 2026) and #70654 “Add WebMCP `consequentialHint` annotation” (merged 10 September 2026). <https://github.com/angular/angular/pull/70258>
 [^ch10-21]: Chromium Dash, Stable releases for Windows: Chrome 156 Stable (156.0.8078.80) since 20 October 2026, read 2 November 2026. <https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Windows>
-[^ch10-22]: Chrome for Developers, “Declarative API” (last updated 25 September 2026), section on the `toolactivated` and `toolcancel` events, retrieved November 2026. <https://developer.chrome.com/docs/ai/webmcp/declarative-api>
 [^ch10-23]: VueUse documentation, “useWebMCP” (sections “Usage”, “Result normalization” and “Reactive & conditional registration”), VueUse 15.0.0, retrieved November 2026. <https://vueuse.org/core/usewebmcp/>
 [^ch10-24]: angular/angular pull requests #71123 “WebMCP `debugging` annotation” (merged 20 October 2026) and #71354 “refactor(core): use official webmcp-types” (merged 28 October 2026), both into the main branch. <https://github.com/angular/angular/pull/71123>
 [^ch10-25]: WebMCP specification, Draft Community Group Report, 24 November 2026, `waitForToolsUntil(promise)` (retrieved 27 November 2026), and Chromium commit `dc7d570dff77eca05dae42b1fa6e3b816205a94f` (25 November 2026), which Chromium Dash deploys in canary 160.0.8185.0. <https://github.com/webmachinelearning/webmcp/pull/373> <https://chromiumdash.appspot.com/commit/dc7d570dff77eca05dae42b1fa6e3b816205a94f>
-[^ch10-dec]: December 2026 re-check, accessed 23 December 2026. Specification text through pull request #429 (22 December 2026): registration, `waitForToolsUntil()` and `ontoolactivated`/`ontoolcancel` on `window.toolManager` (pull request #416, 14 December), `naturalLanguageProperties` optional as a whole with `description`, `inputSchema` and `outputSchema` required inside it (pull request #417, 16 December), and `document.modelContext` keeping `getTools()` and `ontoolchange`. <https://webmachinelearning.github.io/webmcp/> Chrome’s documented trial shape remains flat on `document.modelContext`, with `waitForToolsUntil()` there from Chrome 160.0.8185.0. Framework package versions in this chapter were checked on 2 November 2026 and were not re-read for the December shape, beyond what the December typechecks proved. Listings 10.1, 10.8 and 10.12 were text-edited for the dual shape in December and were re-run on 23 December 2026. The Angular and React demos passed their tests and typechecks on Chromium 156, in the flat shape, with a local type augmentation for the flat `outputSchema` in the React demo. The spec-shape branch was exercised against a `toolManager` mock only. The Chromium 156 observations in this chapter keep their original dates, with the December re-run recorded here.
+[^ch10-dec]: Checked 30 December 2026. WebMCP Draft Community Group Report dated 24 December 2026 and repository text through pull request #445 (29 December): registration and `waitForToolsUntil()` on `window.toolManager`, `naturalLanguageProperties` required members, `toolactivated`/`toolcancel` removed by pull request #438 (23 December) <https://webmachinelearning.github.io/webmcp/>. The trial API in Chrome and Edge registers flat tools on `document.modelContext`.

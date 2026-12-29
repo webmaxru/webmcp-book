@@ -18,9 +18,9 @@ The companion repository's folder `chapters/09-first-webmcp-app/` holds the app,
 
 ### The flag
 
-For local development, Chrome puts WebMCP behind a flag. Open `chrome://flags/#enable-webmcp-testing`, set it to Enabled and relaunch the browser.[^ch09-1] Chrome’s feature entry dates the developer trial to Chrome 146, so any recent desktop Chrome has it.[^ch09-3] Chrome 156 reached the Stable release on 20 October 2026.[^ch09-22] By 23 December 2026 Chrome 159 was stable (since 8 December) and Chrome 160 was in early stable, with full stable scheduled for 5 January 2027.[^ch09-dec] WebMCP is still off by default in stable Chrome. The flag (or a trial token) is still what switches it on, and no Intent to Ship had been found in the December check (Chapter 15). The tools you’ll meet later in this chapter state their own minimum. The Model Context Tool Inspector, for example, asks for the “WebMCP for testing” flag on Chrome 150.0.7861.0 or later.[^ch09-4]
+For local development, Chrome puts WebMCP behind a flag. Open `chrome://flags/#enable-webmcp-testing`, set it to Enabled and relaunch the browser.[^ch09-1] Chrome’s feature entry dates the developer trial to Chrome 146, so any recent desktop Chrome has it.[^ch09-3] Microsoft Edge has the equivalent switch: “WebMCP for testing” in `edge://flags`, documented for Edge 159 and later.[^ch09-dec] WebMCP is in origin trials in Google Chrome and Microsoft Edge, targeting Chrome 162; the flag is how you develop against the trial API today. Chrome 156 reached the Stable release on 20 October 2026.[^ch09-22] By 23 December 2026 Chrome 159 was stable (since 8 December) and Chrome 160 was in early stable, with full stable scheduled for 5 January 2027.[^ch09-dec] WebMCP is still off by default in stable Chrome. The flag (or a trial token) is still what switches it on, and no Intent to Ship had been found in the December check (Chapter 15). The tools you’ll meet later in this chapter state their own minimum. The Model Context Tool Inspector, for example, asks for the “WebMCP for testing” flag on Chrome 150.0.7861.0 or later.[^ch09-4]
 
-The flag is a switch for one profile on one machine. It changes nothing for your visitors, and you should never ask them to turn it on. Its job is to give you the real implementation while you build: the real `document.modelContext`, the real validation of names and descriptions, the real errors and the real DevTools panel. One warning belongs here in December 2026. The flag gives you Chrome’s trial shape, which is flat. It does not by itself prove that a build exposes the draft’s `window.toolManager` shape, and this book verified no Chrome build shipping that shape. That shape ran only against a mock, on 23 December 2026 (Chapter 14). Code that feature-detects both homes (Listing 9.3) is how you stay ready without pretending the new shape is already in your visitors’ browsers.[^ch09-dec]
+The flag is a switch for one profile on one machine. It changes nothing for your visitors, and you should never ask them to turn it on. Its job is to give you the real implementation while you build: the real trial API on `document.modelContext`, the real validation of names and descriptions, the real errors and the real DevTools panel. One warning belongs here. The flag gives you the trial API that Chrome and Edge run today. The specified API on `window.toolManager` is targeting Chrome 162, so code that feature-detects both APIs (Listing 9.3) is how you write the specified form now and run it in your visitors’ browsers during the transition.[^ch09-dec]
 
 If you automate Chromium, for tests or for screenshots, the same switch is a command-line feature, as Chapter 8 showed:
 
@@ -32,7 +32,7 @@ The companion tests launch Playwright’s Chromium exactly like that. It’s als
 
 ### A secure context
 
-`document.modelContext` exists only in secure contexts. The draft dated 27 October 2026 marked both the `modelContext` attribute on `Document` and the `ModelContext` interface itself `[SecureContext]`,[^ch09-5] and the December draft marks `window.toolManager` `[SecureContext]` too.[^ch09-dec] In practice that means HTTPS, or `http://localhost` while you develop, because browsers treat localhost as potentially trustworthy.
+WebMCP exists only in secure contexts. The specified API marks `window.toolManager` `[SecureContext]`, and the trial API’s `document.modelContext` is the same.[^ch09-5][^ch09-dec] In practice that means HTTPS, or `http://localhost` while you develop, because browsers treat localhost as potentially trustworthy.
 
 It’s worth seeing this fail once, because it fails silently. The companion tests map the made-up host name `fjord.test` to the local machine and load the same page from `http://fjord.test:<port>/`, in Chromium with `WebMCPTesting` enabled. There, `window.isSecureContext` is `false`, and `'modelContext' in document` is `false` too.[^ch09-2] Nothing throws, nothing is logged. The API simply isn’t there. So if your tools work on `localhost` and disappear on a staging host served over plain HTTP, this is the first thing to check.
 
@@ -55,7 +55,7 @@ Before writing any tool, paste Listing 9.1 into the DevTools console of the page
 })
 ```
 
-The last line uses `document.featurePolicy`, an older Chromium-only interface that can still answer whether a policy-controlled feature is allowed in the current document. Treat it as a diagnostic, and not as feature detection. The `toolManager` and `executeTool` rows are the December addition. They tell you which registration home and which execution call this build offers, which is exactly what the dual-shape helper in Listing 9.3 branches on. Table 9.1 shows what the original check reported in three situations in Chromium 156, before those two rows existed.
+The last line uses `document.featurePolicy`, an older Chromium-only interface that can still answer whether a policy-controlled feature is allowed in the current document. Treat it as a diagnostic, and not as feature detection. The `toolManager` row tells you whether this build offers the specified API, which is exactly what the transition helper in Listing 9.3 branches on. Table 9.1 shows what the original check reported in three situations in Chromium 156, before those two rows existed.
 
 **Table 9.1 — Listing 9.1 in Chromium 156 (observed)**
 
@@ -69,15 +69,15 @@ The third row matters most. Under a blocking policy the API is still there: `doc
 
 ### Registering for the origin trial
 
-The flag is for you. For your visitors, Chrome runs an origin trial. Chrome’s announcement invited sites to sign up from Chrome 149.[^ch09-6] According to the feature’s entry on chromestatus, the trial was set to run from Chrome 149 to 156 and was extended to Chrome 162. The stated reason: origin-trial feedback “has suggested improvements to the API, which we are implementing,” and the extension lets the team gather data on those improvements.[^ch09-3] December brought a second extension story, and it needs careful wording. Reporting on 11 to 17 December 2026 says the Chrome team asked to extend the old API’s trial to Chrome 166 while planning to ship WebMCP based on the new API before 166, and that the registration page was read on 17 December as Chrome 149 to 166 ending 25 May 2027.[^ch09-dec] That registration page was not independently re-verified for this edition, so treat 166 and 25 May 2027 as reported, not as a date to print on a token calendar without checking the console yourself. The same chromestatus entry marks the trial as supporting third-party tokens, which matters for embedded widgets like Chapter 7’s Supportly.[^ch09-3] Microsoft runs a separate WebMCP origin trial for Edge. Its trial page gave an expiration date of 30 March 2027 when checked in November and offers both subdomain and third-party matching.[^ch09-7] December reporting put Edge’s expiration at 25 May 2027 as well.[^ch09-dec] Check the page before you rely on either date.
+The flag is for you. For your visitors, Chrome and Edge run origin trials. Chrome’s announcement invited sites to sign up from Chrome 149.[^ch09-6] According to the feature’s entry on chromestatus, the trial was set to run from Chrome 149 to 156 and was extended to Chrome 162. The stated reason: origin-trial feedback “has suggested improvements to the API, which we are implementing,” and the extension lets the team gather data on those improvements.[^ch09-3] December brought a second extension story, and it needs careful wording. Reporting on 11 to 17 December 2026 says the Chrome team asked to extend the old API’s trial to Chrome 166 while planning to ship WebMCP based on the new API before 166, and that the registration page was read on 17 December as Chrome 149 to 166 ending 25 May 2027.[^ch09-dec] That registration page was not independently re-verified for this edition, so treat 166 and 25 May 2027 as reported, not as a date to print on a token calendar without checking the console yourself. The same chromestatus entry marks the trial as supporting third-party tokens, which matters for embedded widgets like Chapter 7’s Supportly.[^ch09-3] Microsoft runs a separate WebMCP origin trial for Edge. Its trial page gave an expiration date of 30 March 2027 when checked in November and offers both subdomain and third-party matching.[^ch09-7] December reporting put Edge’s expiration at 25 May 2027 as well.[^ch09-dec] Check the page before you rely on either date.
 
 Registration works the same way as for any Chrome origin trial. You choose the trial in the origin-trials console, register your origin, and receive a token: a signed string tied to that origin and that trial. Chrome’s guide covers the details, and the last section of this chapter puts the token on the page.[^ch09-8]
 
-> **Still in flux:** *What comes after the trial.* An origin trial is an experiment with an end date, not a launch. On 2 November 2026, Chrome’s feature entry still gave WebMCP’s status as “Proposed” and its standards maturity as a specification “being incubated in a Community Group.”[^ch09-3] The trial was extended precisely because the API is still changing, and December proved it. The declarative API had already left the spec on 8 October 2026 (Chapter 8). Then registration moved to `window.toolManager` on 14 December and execution to `tool.execute()` on 18 December, while Chrome’s trial kept the flat shape.[^ch09-dec] The reported plan is to ship based on the new API before Chrome 166, with the old API kept alive in trial for migration. That is a plan, not an Intent to Ship, and none had been found in the December check. When the trial ends, the API may ship, change shape again, or go away. Build as if it could do any of the three. The rest of this chapter shows how.
+> **Still in flux:** *What comes after the trial.* An origin trial is an experiment with an end date, not a launch. Chrome filed an Intent to Ship the specified API targeting Chrome 162 on 23 December, with approval pending when checked, and removal of the trial API planned for Chrome 166.[^ch09-dec] Targeting is not a promise: the API may still change before it ships. Build so that the transition helper is the only code that cares. The rest of this chapter shows how.
 
 ## Progressive enhancement, for real
 
-Every chapter so far has opened its listings with the same line: `if ('modelContext' in document)`. Since December that line also needs a sibling question, whether `window.toolManager` is the registration home. Either line is necessary. Neither is a plan. A real app has to answer a few more questions. What does the page do when the API is missing? When does it try a polyfill, and what happens if the polyfill doesn’t load? What happens when the API is present but registration is refused? And how does the page tell you, the developer, which of these happened?
+Every chapter so far has opened its listings by asking which API the browser offers: `window.toolManager` for the specified API, `document.modelContext` for the trial API in Chrome and Edge today. Either check is necessary. Neither is a plan. A real app has to answer a few more questions. What does the page do when the API is missing? When does it try a polyfill, and what happens if the polyfill doesn’t load? What happens when the API is present but registration is refused? And how does the page tell you, the developer, which of these happened?
 
 A service worker is also an enhancement of a page that has to work without it. Fjord Table answers these questions in three layers:
 
@@ -127,7 +127,7 @@ function loadScript({ src, integrity }) {
 }
 ```
 
-The order of the checks follows Figure 9.1. An insecure page stops first: neither native WebMCP nor the W3C polyfill installs there.[^ch09-w3c] Native support wins next. A browser that already has `document.modelContext`, or the December draft’s `window.toolManager`, even a partial implementation, never downloads the fallback. Which home registration uses is Listing 9.3’s decision, not this module’s.
+The order of the checks follows Figure 9.1. An insecure page stops first: neither native WebMCP nor the W3C polyfill installs there.[^ch09-w3c] Native support wins next. A browser that already has the specified API or the trial API, even a partial implementation, never downloads the fallback. Which API registration uses is Listing 9.3’s decision, not this module’s.
 
 The polyfill is opt-in, and the default is off. It gives in-page code a WebMCP context for registering, discovering and calling tools; it does not add a browser agent. In the demo, `?webmcp-polyfill` turns the fallback on, so you can exercise both paths.
 
@@ -135,7 +135,7 @@ Listing 9.2 pins the standalone `@w3c/webmcp-polyfill` build to version 0.1.1 an
 
 ### Tools as thin wrappers
 
-Listing 9.3 holds Fjord Table’s two tools. They are the tools from Chapters 4 and 5, tidied into one module and written against the canonical schema from the book’s project list, so `search_availability` now takes an optional seating preference. The module ends with the book’s dual-shape helper, `registerAgentTool()`. Keep your own tool definitions flat, exactly as printed here, and let that one function regroup them for whichever registration home the browser offers.
+Listing 9.3 holds Fjord Table’s two tools. They are the tools from Chapters 4 and 5, tidied into one module and written against the canonical schema from the book’s project list, so `search_availability` now takes an optional seating preference. The module ends with the book’s transition helper, `registerAgentTool()`. Keep your own tool definitions flat, exactly as printed here, and let that one function regroup them for whichever registration home the browser offers.
 
 **Listing 9.3** `chapters/09-first-webmcp-app/webmcp/tools.js` — Fjord Table’s two tools, wrapping code the page already has
 
@@ -148,6 +148,7 @@ const SEATING = ['window', 'indoor', 'terrace'];
 
 export const searchAvailability = {
   name: 'search_availability',
+  naturalLanguageProperties: {
   title: 'Search available tables',
   description: 'Find open tables at Fjord Table for a date and party size. ' +
     'Returns up to five time slots near the preferred time. Does not book anything.',
@@ -175,7 +176,8 @@ export const searchAvailability = {
     },
     required: ['date', 'partySize', 'slots']
   },
-  annotations: { readOnlyHint: true },
+  annotations: { effectHint: 'none' },
+  },
   async execute({ date, partySize, time, seating }, { signal }) {
     let slots = await availability.search({ date, time, partySize, signal });
     if (SEATING.includes(seating)) slots = slots.filter((s) => s.seating.includes(seating));
@@ -186,6 +188,7 @@ export const searchAvailability = {
 
 export const bookTable = {
   name: 'book_table',
+  naturalLanguageProperties: {
   title: 'Book a table',
   description: 'Book a slot returned by search_availability. Opens the filled-in ' +
     'booking form for the guest to confirm. Returns the status and, if booked, a reference.',
@@ -215,7 +218,8 @@ export const bookTable = {
       { properties: { status: { const: 'cancelled_by_user' } }, required: ['message'] }
     ]
   },
-  annotations: { consequentialHint: true },
+  annotations: { effectHint: 'consequential' },
+  },
   async execute(input, { signal }) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date ?? '') || !/^\d{2}:\d{2}$/.test(input.time ?? '')
         || !Number.isInteger(input.partySize) || input.partySize < 1 || input.partySize > 12) {
@@ -232,26 +236,37 @@ export const bookTable = {
   }
 };
 
-// Dual-shape registration (December 2026). Chrome's trial registers the flat
-// tool on document.modelContext. The current spec text registers on
-// window.toolManager, with the agent-facing fields grouped under
-// naturalLanguageProperties, where description, inputSchema and outputSchema
-// are all required. Feature-detect the home, never the browser version.
+// Transition registration, as in Listing 5.3. Write the specified tool:
+// name, naturalLanguageProperties, execute. Register it on
+// window.toolManager where present; in Chrome and Edge today, adapt it
+// to the trial API on document.modelContext. Feature-detect the API,
+// never the browser version.
 export async function registerAgentTool(tool, options = {}) {
-  if (typeof window.toolManager?.registerTool === 'function') {
-    const { name, title, description, inputSchema, outputSchema, annotations, execute } = tool;
-    if (!description || !inputSchema || !outputSchema) {
-      throw new TypeError(
-        `Tool "${name}" needs description, inputSchema and outputSchema ` +
-        'to be exposed to an agent in the toolManager shape');
-    }
+  const { signal, exposedToOrigins = [] } = options;
+  if (window.toolManager?.registerTool) {
     return window.toolManager.registerTool({
-      name,
-      naturalLanguageProperties: { title, description, inputSchema, outputSchema, annotations },
-      execute
-    }, options);
+      ...tool, exposedToOrigins, ...(signal ? { signal } : {}),
+    });
   }
-  return document.modelContext.registerTool(tool, options);
+  const nl = tool.naturalLanguageProperties;
+  if (!nl) throw new TypeError(`Tool "${tool.name}" is generic and has no trial equivalent`);
+  const { title, description, inputSchema, outputSchema, annotations } = nl;
+  return document.modelContext.registerTool({
+    name: tool.name,
+    ...(title ? { title } : {}),
+    description, inputSchema, outputSchema,
+    ...(annotations ? { annotations: trialAnnotations(annotations) } : {}),
+    execute: tool.execute,
+  }, { signal, exposedTo: exposedToOrigins });
+}
+
+function trialAnnotations(annotations) {
+  return {
+    readOnlyHint: annotations.effectHint === 'none',
+    consequentialHint: annotations.effectHint === 'consequential',
+    untrustedContentHint: annotations.outputTrustHint === 'untrusted',
+    ...(annotations.audienceHint === 'developer' ? { debugging: true } : {}),
+  };
 }
 
 export async function registerFjordTools({ signal }) {
@@ -266,7 +281,7 @@ The important word in this chapter’s title is *app*. The tools contain almost 
 
 Three details from earlier chapters carry over unchanged. The browser doesn’t check arguments against `inputSchema`, so `book_table` validates them in code and returns problems as values the agent can act on. The annotations tell agents which tool reads and which one acts (Chapter 6). And both tools are registered with one `AbortSignal`, so the page can withdraw them together.[^ch09-5]
 
-The helper deserves a slow read, because it is the whole December migration in twenty lines. It feature-detects `window.toolManager.registerTool` first and falls back to `document.modelContext.registerTool`. It never sniffs a version number. In the `toolManager` shape it moves `title`, `description`, `inputSchema`, `outputSchema` and `annotations` under `naturalLanguageProperties` and leaves `name` and `execute` at the top level. That dictionary is optional as a whole in the current draft, and omitting it registers a *generic* tool that other documents can discover and execute but that is not exposed to the browser agent. Fjord Table’s tools exist for the agent, so the helper always sends it. Inside the dictionary, `description`, `inputSchema` and `outputSchema` are required, which is why the helper refuses a tool that lacks any of them instead of inventing a schema for you. Both Fjord Table tools already declare an `outputSchema`, optional in Chrome 159’s flat shape and required in the new one. That is the design habit Chapter 11 now recommends for every agent-visible tool. The options object passes through untouched, so `signal` and `exposedTo` keep their meaning in both shapes, with `exposedTo` defaulting to an empty list (same-origin only) in the December draft.[^ch09-dec] This listing ran on 23 December 2026 in this chapter's demo suite on Chromium 156, down its flat branch. The regrouping, the throw on a missing field, generic-tool registration and `tool.execute()` were exercised that day against a `toolManager` mock in the Fjord Table demo (Chapter 14). No `toolManager` build was verified, so the spec branch has mock coverage only.
+The helper deserves a slow read, because it is the whole transition in twenty lines. The tools above are written once, in the specified form. The helper feature-detects `window.toolManager.registerTool` first and falls back to the trial API on `document.modelContext`, flattening `naturalLanguageProperties` and mapping the enum annotations to the trial booleans. It never sniffs a version number. When Chrome and Edge ship the specified API, the fallback branch is deleted and nothing else in the app changes.
 
 ### Wiring it up
 
@@ -320,7 +335,7 @@ if (params.has('test-agent') && webmcp.mode !== 'off') {
 
 Part 1 is the page, and it runs before anything else. Part 2 asks Listing 9.2 for a mode. Only when the answer isn’t `off` does it import the tools module, which keeps the tool code out of the critical path for browsers that can’t use it. Registration sits in a `try` block, because that’s where a blocking permissions policy shows up. Part 3 loads a development harness, the Test Agent, which the next sections describe.
 
-In the first edition, this code passed `new AbortController().signal` straight to `registerFjordTools()` and kept no reference to the controller. That works for the common failure: under a blocking policy, the very first `registerTool()` call rejects, and nothing is registered. But what if `search_availability` registers and `book_table` is then refused? The agent would see a search tool with no way to book, half a workflow. Chrome’s best-practices guide was updated on 30 October 2026 with a rule for exactly this: “The page must expose either the complete tool surface or none of it. Roll back the whole batch on failure instead of leaving half a workflow callable.”[^ch09-23] So the page now keeps the controller and aborts it in the `catch` block. Because both tools were registered with its signal, one `abort()` withdraws whichever of them made it. A test refuses the second registration on purpose and checks that `getTools()` then returns an empty list.[^ch09-2] The 24 November 2026 draft added a separate signal for the interval before that promise settles. In Chrome 160 it is `document.modelContext.waitForToolsUntil?.()`. In the December draft the same method lives on `window.toolManager`, next to registration.[^ch09-dec] Either way it takes the promise that covers both the registrations and the rollback. Chapter 5 has the rules, including why `Promise.all()` can end the wait too early. Listing 9.4 was not changed to call it, and the Chromium runs recorded for this chapter do not include it. Chapter 10’s Listing 10.12 shows the dual-shape call.
+In the first edition, this code passed `new AbortController().signal` straight to `registerFjordTools()` and kept no reference to the controller. That works for the common failure: under a blocking policy, the very first `registerTool()` call rejects, and nothing is registered. But what if `search_availability` registers and `book_table` is then refused? The agent would see a search tool with no way to book, half a workflow. Chrome’s best-practices guide was updated on 30 October 2026 with a rule for exactly this: “The page must expose either the complete tool surface or none of it. Roll back the whole batch on failure instead of leaving half a workflow callable.”[^ch09-23] So the page now keeps the controller and aborts it in the `catch` block. Because both tools were registered with its signal, one `abort()` withdraws whichever of them made it. A test refuses the second registration on purpose and checks that `getTools()` then returns an empty list.[^ch09-2] `window.toolManager.waitForToolsUntil()` covers the interval before that promise settles, telling the browser agent that registration is unfinished.[^ch09-dec] It takes the promise that covers both the registrations and the rollback. Chapter 5 has the rules, including why `Promise.all()` can end the wait too early. Chapter 10’s Listing 10.12 shows the transition call.
 
 The status line at the top of the page is a convenience for developers. It reports, in words, which path the page took. Table 9.2 records the original Chromium 156 run, which used the MCP-B polyfill. The current demo uses the W3C package; see the newer test run for its results.[^ch09-w3c-run]
 
@@ -374,7 +389,7 @@ I didn’t run the two extensions for this chapter. What they do is described fr
 
 ## A Test Agent you can script
 
-The book’s project list includes a Test Agent: a minimal agent harness that calls the tools and runs evals without depending on any one assistant. This chapter builds the first version. It’s an in-page agent. It runs in the same document as the tools and uses the discovery method Chapter 7 introduced, `getTools()`, which stayed on `document.modelContext` in December, plus whichever execution call the build offers. That is `document.modelContext.executeTool()` in Chrome’s trial shape and `tool.execute()` in the December draft.[^ch09-5][^ch09-dec] Google’s own Page Agent demo works the same way. It discovers tools in an iframe with `getTools()` and calls them with `executeTool()` from a chat powered by Gemini.[^ch09-12]
+The book’s project list includes a Test Agent: a minimal agent harness that calls the tools and runs evals without depending on any one assistant. This chapter builds the first version. It’s an in-page agent. It runs in the same document as the tools and discovers them the way Chapter 7 introduced: `ToolSource` and `tool.execute()` in the specified API, `getTools()` and `executeTool()` in the trial API.[^ch09-5][^ch09-dec] Google’s own Page Agent demo works the trial way. It discovers tools in an iframe with `getTools()` and calls them with `executeTool()` from a chat powered by Gemini.[^ch09-12]
 
 Listing 9.5 is the whole harness.
 
@@ -493,7 +508,7 @@ function checkOutput(toolName, schema, result) {
 }
 ```
 
-The harness has three parts. `call()` looks a tool up by name in `getTools()` and runs it. Chromium requires the tool object that `getTools()` returned, not just a name, which is why the harness looks it up every time. That lookup is now required for a second reason. Pull request #348 merged on 19 November 2026 and replaced the dictionary with a `Tool` interface. Each call to `getTools()` creates new objects, and execution runs the registration that object names. A harness that asks for a fresh object on every call does not keep a stale one (Appendix E).[^ch09-24] Since 18 December 2026 the draft executes that object directly, `tool.execute(args, { signal })`, and `executeTool()` is gone from the specification text. Chrome’s trial still documents `executeTool(tool, args, { signal })`, so Listing 9.5 feature-detects the method on the tool object and falls back. Both calls resolve to a stringified result in the current draft (`Promise<DOMString>`), so `parse()` keeps its job either way. A JavaScript-value return from `tool.execute()` was described in Chromium work as a follow-up, not as current behaviour, and `parse()` already passes a non-string value through unchanged if that day comes.[^ch09-dec] The harness parses the result and, when the tool declares `outputSchema`, validates it before the result enters the transcript or the next planner prompt. On a mismatch it stores only a concise validation error, not the malformed payload, so the planner can recover without seeing unvalidated data. Tools with no output schema remain valid in the flat shape, including tools that return plain text, and `checkOutput()` now treats both `null` (a Chrome 160 `Tool` object with no schema) and `undefined` (an older dictionary) as “none declared”. Chromium 156 still returns plain strings as-is. The demo records that observed behavior separately from the newer schema contract.[^ch09-output-schema]
+The harness has three parts. `call()` looks a tool up by name among the discovered tools and runs it. The browser requires the discovered `Tool` object, not just a name, which is why the harness looks it up every time. That lookup is now required for a second reason. Pull request #348 merged on 19 November 2026 and replaced the dictionary with a `Tool` interface. Each call to `getTools()` creates new objects, and execution runs the registration that object names. A harness that asks for a fresh object on every call does not keep a stale one (Appendix E).[^ch09-24] Since 18 December 2026 the draft executes that object directly, `tool.execute(args, { signal })`, and `executeTool()` is gone from the specification text. Chrome’s trial still documents `executeTool(tool, args, { signal })`, so Listing 9.5 feature-detects the method on the tool object and falls back. Both calls resolve to a stringified result in the current draft (`Promise<DOMString>`), so `parse()` keeps its job either way. A JavaScript-value return from `tool.execute()` was described in Chromium work as a follow-up, not as current behaviour, and `parse()` already passes a non-string value through unchanged if that day comes.[^ch09-dec] The harness parses the result and, when the tool declares `outputSchema`, validates it before the result enters the transcript or the next planner prompt. On a mismatch it stores only a concise validation error, not the malformed payload, so the planner can recover without seeing unvalidated data. Tools with no output schema remain valid in the trial API, including tools that return plain text, and `checkOutput()` now treats both `null` (a Chrome 160 `Tool` object with no schema) and `undefined` (an older dictionary) as “none declared”. Chromium 156 still returns plain strings as-is. The demo records that observed behavior separately from the newer schema contract.[^ch09-output-schema]
 
 That fallback is there on purpose, because the result format isn’t settled. The draft says a result is serialized as JSON, so a string should come back JSON-quoted. Issue #361, opened on 23 October 2026, reported that Chrome doesn’t do this and that the Web Platform Tests follow Chrome. On 26 October the author of the spec text answered: “The WPT assertions are wrong, and so is Chrome.”[^ch09-25] If Chromium changes, plain strings will arrive JSON-quoted, `parse()` will unwrap them, and the transcript will show the change in its `raw` field. That’s one more reason to keep the raw value next to the parsed one.
 
@@ -694,15 +709,15 @@ DevTools shows the origin trials available to a page in its Application panel.[^
 
 Figure 9.3 puts the developer trial and the two origin trials on one timeline.
 
-![Figure 9.3 — The developer trial from Chrome 146 behind a flag, the Chrome origin trial from 149 to 156 extended to 162, and Microsoft Edge’s separate trial, which expires on 30 March 2027. December 2026 reporting of a further extension is not drawn, because it was not independently re-verified for this edition.](images/figure-9-3.png)
+![Figure 9.3 — The developer trial from Chrome 146 behind a flag, the Chrome origin trial from 149 extended toward 162, and Microsoft Edge’s separate trial. The specified API is targeting Chrome 162.](images/figure-9-3.png)
 
 ### A deployment checklist
 
 Before Fjord Table’s tools go live, the team checks five things:
 
-1. **HTTPS everywhere the tools should work**, including staging. Without a secure context there is no `document.modelContext`, and no error to tell you.
+1. **HTTPS everywhere the tools should work**, including staging. Without a secure context there is no WebMCP API, and no error to tell you.
 2. **A token for each origin**, delivered in the `Origin-Trial` header or the meta tag. Its expiry date goes in the team calendar.
-3. **An explicit `Permissions-Policy` for `tools`.** Use `tools=(self)` on pages with tools, `tools=()` on pages that should never have them (account settings, payment pages), and `allow="tools"` on the specific iframes you trust (Chapter 7).
+3. **An explicit Permissions Policy.** The specified feature name is `tool-composition`; the trial API in Chrome and Edge calls it `tools`, which is the spelling headers and `allow` attributes need during the transition. Use `tools=(self)` on pages with tools, `tools=()` on pages that should never have them (account settings, payment pages), and `allow="tools"` on the specific iframes you trust (Chapter 7).
 4. **The page works with the tools off, and the tools come as a set.** Run the plain-browser tests in CI on every commit, not just the WebMCP ones, and keep a test that refuses one registration and expects none to remain.
 5. **The status is visible to the team.** A status line like Fjord Table’s, an entry in your logs or a metric shows which start-up path real visitors take. A trial that silently stops working looks exactly like a browser without WebMCP.
 
@@ -723,15 +738,15 @@ The API calls in this chapter fit on one screen. Everything around them, the fla
 
 ## Chapter summary
 
-- For local development, enable `chrome://flags/#enable-webmcp-testing` (or launch Chromium with `--enable-features=WebMCPTesting`). Chrome 159 was stable on 8 December 2026 and Chrome 160 was in early stable, with full stable scheduled for 5 January 2027. WebMCP is still off by default. The API exists only in secure contexts: HTTPS or `localhost`. On an insecure origin it’s simply missing, with no error.
+- For local development, enable `chrome://flags/#enable-webmcp-testing` in Chrome (or “WebMCP for testing” in `edge://flags`). WebMCP is in origin trials in Google Chrome and Microsoft Edge, targeting Chrome 162, and is off by default. The API exists only in secure contexts: HTTPS or `localhost`. On an insecure origin it’s simply missing, with no error.
 - Check a page in seconds with Listing 9.1. Under `Permissions-Policy: tools=()`, `document.modelContext` still exists in Chromium 156, but `registerTool()` throws `NotAllowedError`. Feature detection isn’t enough. Handle the registration error too.
-- Build in three layers. The page works first. A start-up module decides whether to use native WebMCP, an opt-in polyfill or nothing. The tools are thin wrappers over the page’s own functions (“Share the application service,” in the words of Chrome’s best practices), so the agent path ends in the same code and the same UI as a person’s. Keep tool definitions flat and register them through one dual-shape helper (`registerAgentTool()`) that feature-detects `window.toolManager` against `document.modelContext` and regroups the agent-facing fields under `naturalLanguageProperties`, where an `outputSchema` is required.
+- Build in three layers. The page works first. A start-up module decides whether to use native WebMCP, an opt-in polyfill or nothing. The tools are thin wrappers over the page’s own functions (“Share the application service,” in the words of Chrome’s best practices), so the agent path ends in the same code and the same UI as a person’s. Keep tool definitions flat and register them through one transition helper (`registerAgentTool()`) that feature-detects `window.toolManager` against `document.modelContext` and regroups the agent-facing fields under `naturalLanguageProperties`, where an `outputSchema` is required.
 - Register the tools as one set. Keep the `AbortController` you register them with, and abort it when any registration fails, so agents never see half a workflow.
 - Load a polyfill only by choice, pinned and with an integrity hash. `@w3c/webmcp-polyfill` 0.1.1 leaves an existing context alone, requires a secure context and does not validate tool arguments or implement declarative forms.[^ch09-w3c]
 - Explore with Chrome’s tools. The DevTools WebMCP pane lists tools as agents see them, logs every call and runs tools by hand. The Model Context Tool Inspector runs tools manually or through Gemini. The Example Agentic Chrome Extension is a working agent that takes annotations at their word: it always asks before a `consequentialHint` tool runs.
-- Test with an agent you can script. The Test Agent uses `getTools()` plus `tool.execute()` or `executeTool()`, whichever the build offers, with a pluggable planner: a fixed script for CI, or Chrome’s Prompt API with a `responseConstraint` for trying real requests on the device. It keeps each raw result next to the parsed one, because result serialization is still being settled (issue #361). Record the spec revision, browser version, agent and model with every test run.
+- Test with an agent you can script. The Test Agent discovers tools with `ToolSource` and calls `tool.execute()`, with the trial API’s `getTools()` and `executeTool()` as the transition path, with a pluggable planner: a fixed script for CI, or Chrome’s Prompt API with a `responseConstraint` for trying real requests on the device. It keeps each raw result next to the parsed one, because result serialization is still being settled (issue #361). Record the spec revision, browser version, agent and model with every test run.
 - Bridges such as `@mcp-b/webmcp-local-relay` give desktop MCP clients a tab’s tools over a localhost WebSocket. Restrict them to your origin with `--widget-origin`.
-- Deploy with an origin-trial token per origin, in a meta tag or an `Origin-Trial` header. The Chrome trial runs from 149 to 156, extended to 162, with a further extension to 166 for the old API reported in December 2026 but not independently re-verified here. Edge’s trial expiration was 30 March 2027 when checked in November, with 25 May 2027 reported in December. Check the registration console for your own dates. Invalid or expired tokens are silently ignored, so make the page work, and report its mode, without the tools.
+- Deploy with an origin-trial token per origin, in a meta tag or an `Origin-Trial` header. The Chrome trial runs from 149, extended toward 162, with removal of the trial API planned for Chrome 166. Edge’s origin trial expires on 25 May 2027. 2027 when checked in November, with 25 May 2027 reported in December. Check the registration console for your own dates. Invalid or expired tokens are silently ignored, so make the page work, and report its mode, without the tools.
 
 ## Notes
 
@@ -762,4 +777,4 @@ The API calls in this chapter fit on one screen. Everything around them, the fla
 [^ch09-26]: Chrome for Developers, “Build your user’s agentic workflows with WebMCP tools,” by André Cipriani Bandarra and Maxim Salnikov (last updated 30 October 2026), testing guidance “Pin versions” (retrieved November 2026). <https://developer.chrome.com/docs/ai/webmcp/build-tools>
 
 [^ch09-output-schema]: WebMCP PR #254 added optional output schemas on 2 November 2026; issue #92 remains open on validation behavior. The companion Test Agent validates before planner input. See also GoogleChromeLabs/webmcp-extension PR #98 for a host-side implementation example. <https://github.com/webmachinelearning/webmcp/pull/254> <https://github.com/webmachinelearning/webmcp/issues/92> <https://github.com/GoogleChromeLabs/webmcp-extension/pull/98>
-[^ch09-dec]: December 2026 re-check, accessed 23 December 2026. Specification text through pull request #429 (22 December 2026): `window.toolManager.registerTool()` and `naturalLanguageProperties` (pull request #416, 14 December, optional as a whole after pull request #417 on 16 December, with `description`, `inputSchema` and `outputSchema` required inside it), `waitForToolsUntil()` and the activation events on `ToolManager`, `tool.execute()` returning `Promise<DOMString>` (pull request #420, 18 December), `document.modelContext` keeping `getTools()` and `ontoolchange`, and `exposedTo` defaulting to an empty list (pull request #404, 4 December). <https://webmachinelearning.github.io/webmcp/> Chrome for Developers, “WebMCP API updates” (updated 14 December 2026) and “Imperative API” (updated 26 November 2026) for the flat trial shape, Chrome 159 `outputSchema` and Chrome 160 `Tool` objects. <https://developer.chrome.com/docs/ai/webmcp/updates> Chrome 159 stable on 8 December 2026, Chrome 160 early stable with full stable scheduled for 5 January 2027, as recorded in Chapter 15. Origin-trial extension to Chrome 166 and the 25 May 2027 end date, and the plan to ship based on the new API before 166, are December reporting (extension requested 11 December, registration page read 17 December) and were not primary-verified in this check. No Intent to Ship and no Chrome build shipping `window.toolManager` was verified. Listings 9.1, 9.2, 9.3, 9.5 and 9.9 were text-edited for this shape in December and were re-run on 23 December 2026 in this chapter's demo suite on Chromium 156, which passed, in the flat shape. The spec-shape branch was exercised against a `toolManager` mock only.
+[^ch09-dec]: Checked 30 December 2026. WebMCP Draft Community Group Report dated 24 December 2026 and repository text through pull request #445 (29 December) <https://webmachinelearning.github.io/webmcp/>. Chrome Intent to Ship the specified API targeting Chrome 162, filed 23 December, approval pending when checked <https://groups.google.com/a/chromium.org/g/blink-dev/c/2EcldxQtHjE>. Microsoft Learn, “WebMCP in Microsoft Edge”, testing in Edge 159 and later behind the “WebMCP for testing” flag, origin trial expiry 25 May 2027 <https://learn.microsoft.com/en-us/microsoft-edge/web-ai/webmcp>.

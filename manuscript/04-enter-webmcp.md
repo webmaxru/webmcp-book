@@ -24,13 +24,15 @@ Three ideas are packed into that description.
 - *Client-side.* The tool runs in the page, in the browser tab the user already has open. It reuses the application’s existing front-end logic and state, and it inherits the user’s signed-in session.
 - *MCP-shaped.* The vocabulary (tools, descriptions, input schemas, results) comes from MCP, so after Chapter 3 you’ll recognise it. WebMCP is not MCP running in a browser.
 
-In API terms the surface is small, but in December 2026 it has two shapes, and this book teaches both. The shape you can run in Chrome today is the origin-trial shape. Every document gets a `modelContext` object (`document.modelContext`), and a page calls `registerTool()` on it with a flat dictionary: name, description, schemas, annotations and callback side by side. Chrome 159 reached stable on 8 December 2026 with that shape, including an optional flat `outputSchema`. Chrome 160, in early stable from 9 December and scheduled for full stable on 5 January 2027, keeps the flat registration and adds `waitForToolsUntil()` on `document.modelContext`.[^ch04-dec]
+In API terms the surface is small. There is one specification, and it has been breaking-renamed more than once before shipping, which is what drafts are for. This book teaches the API as specified: a page registers a tool with `window.toolManager.registerTool(tool)`, where the agent-facing fields (title, description, input and output schemas, annotations) sit together in `naturalLanguageProperties`, next to the tool’s `name` and its `execute` callback. An in-page agent discovers tools through `ToolSource` and calls one with `tool.execute(input)`, which resolves to the JSON value your callback returned.[^ch04-dec]
 
-The specification text has moved further. On 14 December 2026 registration moved to `window.toolManager.registerTool()`, and the model-facing fields moved into a nested `naturalLanguageProperties` dictionary. On 18 December execution by an in-page agent moved from `document.modelContext.executeTool(tool, input)` to `tool.execute(input)`. In the spec text read on 23 December 2026, through pull request #429 of 22 December, `document.modelContext` keeps only `getTools()` and the `toolchange` event.[^ch04-dec] I have not verified `window.toolManager` in a Chrome stable or origin-trial build. Chromium code for the new shape sits behind an experimental `WebMCPv2` flag, which is not the same thing as a shipped API. On 23 December 2026 the helper's regrouping, its throw on a missing `description`, `inputSchema` or `outputSchema`, generic-tool registration and `tool.execute()` were exercised against a `toolManager` mock in the demos repository (Chapter 14). That is mock coverage, not a browser observation. So the listings in Part II keep the flat dictionary as the form you write, and one feature-detecting helper (Listing 5.3) converts it when `window.toolManager` is present. Neither shape alone is “the API” right now. That sentence is the state of WebMCP in late December 2026.
+What you can run in a browser today is the previous revision of that same API. WebMCP is in origin trials in Google Chrome (from Chrome 149) and Microsoft Edge (testing documented in Edge 159 or later), with a local testing flag in each. In the trial API, registration is flat on `document.modelContext`, discovery is `document.modelContext.getTools()`, and execution is `document.modelContext.executeTool(tool, input)`, resolving to a JSON string. Chrome’s developer documentation still teaches that trial API; it lags the specification text, which moved registration to `toolManager` on 14 December (pull request #416), execution onto the tool on 18 December (#420), discovery to `ToolSource` on 23 December (#435), and merged the registration options into the tool dictionary on 29 December (#445).[^ch04-dec] Chrome has filed an Intent to Ship the specified API targeting Chrome 162, scheduled for stable on 2 February 2027. The trial API’s origin trial is extended, with removal planned in Chrome 166. An Intent to Ship is a plan awaiting approval, not a promise, and Chapter 15 keeps the exact status.
 
-The browser’s own agent, or an agent embedded in the page, can then discover the tool and call it. The page’s callback does the work and returns a result. That’s the core of it. The page can also call `waitForToolsUntil()` while registrations are still running, so a browser agent does not read a half-finished catalog. In Chrome 160 that method lives on `document.modelContext`. In current spec text it lives on `window.toolManager` (Chapter 5). Annotations, cancellation, cross-origin frames and the rest are refinements of that loop, and they get their own chapters.
+So the listings in Part II write the specified tool, and one small transition helper (Listing 5.3) adapts it to the trial API where that is what the browser offers. You learn the API the specification defines, and your code runs in the Chrome and Edge trials today.
 
-Formally, WebMCP is still a Draft Community Group Report of the W3C Web Machine Learning Community Group, and its status section is blunt: “It is not a W3C Standard nor is it on the W3C Standards Track.”[^ch04-2] The earlier chapters of this edition were checked against the draft dated 27 October 2026. This actualization re-checked the spec text through pull request #429 (22 December 2026), accessed 23 December 2026, without asserting a new draft date stamp. Chrome and Edge run time-limited origin trials. That status shapes how you should read everything that follows, and the end of the chapter returns to it.
+The browser’s own agent, or an agent embedded in the page, can then discover the tool and call it. The page’s callback does the work and returns a result. That’s the core of it. The page can also call `window.toolManager.waitForToolsUntil()` while registrations are still running, so a browser agent does not read a half-finished catalog; in the trial API the same method lives on `document.modelContext` from Chrome 160 (Chapter 5). Annotations, cancellation, cross-origin frames and the rest are refinements of that loop, and they get their own chapters.
+
+Formally, WebMCP is still a Draft Community Group Report of the W3C Web Machine Learning Community Group, and its status section is blunt: “It is not a W3C Standard nor is it on the W3C Standards Track.”[^ch04-2] This edition follows the draft dated 24 December, with repository text through pull request #445 of 29 December, checked on 30 December. Chrome and Edge run time-limited origin trials of the outgoing API while the specified API is implemented behind flags and targeted at Chrome 162. That status shapes how you should read everything that follows, and the end of the chapter returns to it.
 
 ## The problem: the actuation tax
 
@@ -55,7 +57,7 @@ The most important property of a WebMCP tool is where it runs. It lives in a doc
 
 The explainer describes the lifecycle of a tool call in five steps. Figure 4.1 shows them for Fjord Table.[^ch04-5]
 
-1. *Registration.* The page registers one or more tools, with `document.modelContext.registerTool()` in Chrome’s trial shape and with `window.toolManager.registerTool()` in current spec text.
+1. *Registration.* The page registers one or more tools with `window.toolManager.registerTool()` (in the trial API in Chrome and Edge today, `document.modelContext.registerTool()`).
 1. *Discovery.* An agent connected to the page asks the browser which tools are active and what their schemas are.
 1. *Invocation.* The agent requests a tool call, with structured arguments that match the tool’s input schema.
 1. *Execution.* The browser mediates the call and runs the tool’s `execute` callback in the page.
@@ -75,9 +77,9 @@ A WebMCP tool exists while the page that registered it exists. Chrome’s guide 
 
 ### The browser is the broker
 
-Agents don’t talk to your page directly. The browser mediates. It knows which origin registered each tool, applies a permissions policy (a feature called `tools`, allowed by default only for the page itself and same-origin frames) and decides how to present the tools to its agent.[^ch04-8] The spec deliberately leaves that last part open. Despite the name, it “does not prescribe the format in which tools are exposed to the browser agent. Browsers are free to distill and expose tools via Model Context Protocol, other proprietary ‘function calling’ methods, or any other way it deems appropriate.”[^ch04-6] For a page author, this means you write against one web API, and each browser’s agent consumes your tools in whatever form its model prefers.
+Agents don’t talk to your page directly. The browser mediates. It knows which origin registered each tool, applies a permissions policy (the specified feature is `tool-composition`; the trial API calls it `tools`; either way it is allowed by default only for the page itself and same-origin frames) and decides how to present the tools to its agent.[^ch04-8] The spec deliberately leaves that last part open. Despite the name, it “does not prescribe the format in which tools are exposed to the browser agent. Browsers are free to distill and expose tools via Model Context Protocol, other proprietary ‘function calling’ methods, or any other way it deems appropriate.”[^ch04-6] For a page author, this means you write against one web API, and each browser’s agent consumes your tools in whatever form its model prefers.
 
-There are two kinds of consumer. The first is the *browser agent*, built into or hosted by the browser (think of a sidebar assistant), which reads a snapshot of the page’s tools together with screenshots and other context. The second is an *in-page agent* written in JavaScript, such as a chat widget, possibly running in an iframe, which discovers tools with `getTools()` and calls them with `executeTool()` in Chrome’s trial shape, or with `tool.execute()` in current spec text.[^ch04-3][^ch04-dec] Mozilla’s standards-position thread contains a revealing admission from the editors: WebMCP “was conceived with only the first use case in mind”, and support for agents in cross-origin iframes was added “due to developer demand.”[^ch04-9] Chapter 7 covers that second world in detail.
+There are two kinds of consumer. The first is the *browser agent*, built into or hosted by the browser (think of a sidebar assistant), which reads a snapshot of the page’s tools together with screenshots and other context. The second is an *in-page agent* written in JavaScript, such as a chat widget, possibly running in an iframe, which discovers tools with `ToolSource` and calls one with `tool.execute()`; in the trial API it uses `getTools()` and `executeTool()` instead.[^ch04-3][^ch04-dec] Mozilla’s standards-position thread contains a revealing admission from the editors: WebMCP “was conceived with only the first use case in mind”, and support for agents in cross-origin iframes was added “due to developer demand.”[^ch04-9] Chapter 7 covers that second world in detail.
 
 ### Goals, and what WebMCP is deliberately not
 
@@ -92,66 +94,75 @@ Two more things it isn’t, and it helps to say them early. WebMCP isn’t an ac
 
 ## A first taste of code
 
-Chapter 5 covers registration properly. Still, it’s easier to think about an API once you’ve seen it, so here is the smallest useful WebMCP tool for Fjord Table, written in the flat shape Chrome’s origin trial runs today. It offers a read-only availability search that reuses the code behind the site’s date picker. Listing 5.3 shows the helper that turns this same dictionary into the spec’s nested shape when `window.toolManager` is present, so production code should register through that helper rather than copying this call unchanged.
+Chapter 5 covers registration properly. Still, it’s easier to think about an API once you’ve seen it, so here is the smallest useful WebMCP tool for Fjord Table, written as the specification defines it. It offers a read-only availability search that reuses the code behind the site’s date picker. Listing 5.3 shows the transition helper that registers this same tool on the trial API in Chrome and Edge today, so production code should register through that helper rather than copying this call unchanged.
 
 **Listing 4.1** `fjord-table/search-availability.js` (excerpt) — Fjord Table’s first tool, loaded as a module
 
 ```js
 // Progressive enhancement: do nothing where WebMCP isn't available.
-if ('modelContext' in document) {
+if ('toolManager' in window) {
   const agentTools = new AbortController();
 
-  await document.modelContext.registerTool({
+  await window.toolManager.registerTool({
     name: 'search_availability',
-    title: 'Search available tables',
-    description:
-      'Find open tables at Fjord Table for a date, time and party size. ' +
-      'Returns up to five nearby time slots. Does not make a booking.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        date:      { type: 'string', description: 'Visit date, YYYY-MM-DD' },
-        time:      { type: 'string', description: 'Preferred time, 24h HH:MM' },
-        partySize: { type: 'integer', minimum: 1, maximum: 12 }
+    naturalLanguageProperties: {
+      title: 'Search available tables',
+      description:
+        'Find open tables at Fjord Table for a date, time and party size. ' +
+        'Returns up to five nearby time slots. Does not make a booking.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          date:      { type: 'string', description: 'Visit date, YYYY-MM-DD' },
+          time:      { type: 'string', description: 'Preferred time, 24h HH:MM' },
+          partySize: { type: 'integer', minimum: 1, maximum: 12 }
+        },
+        required: ['date', 'partySize']
       },
-      required: ['date', 'partySize']
+      outputSchema: {
+        type: 'object',
+        properties: {
+          date: { type: 'string' },
+          partySize: { type: 'integer' },
+          slots: { type: 'array', items: { type: 'string' } }
+        },
+        required: ['date', 'partySize', 'slots']
+      },
+      annotations: { effectHint: 'none' },
     },
-    annotations: { readOnlyHint: true },
+    signal: agentTools.signal,
     async execute({ date, time, partySize }, { signal }) {
       // The same function the date picker calls when a human searches.
       const slots = await availability.search({ date, time, partySize, signal });
       bookingPanel.showSlots(slots);   // the user sees what the agent found
       return { date, partySize, slots: slots.map((s) => s.time) };
-    }
-  }, { signal: agentTools.signal });
+    },
+  });
 
   // Later, e.g. when the user leaves the booking view:
   // agentTools.abort();   // unregisters the tool
 }
 ```
 
-The name must be 1 to 128 characters from a small ASCII set (letters, digits, underscore, hyphen and full stop), and the description can’t be empty.[^ch04-3] The `inputSchema` is ordinary JSON Schema. The `execute` callback receives the agent’s arguments as an object, plus a signal the browser uses to cancel the call. Whatever the callback returns is serialized to JSON for the agent. `readOnlyHint` tells the agent this tool changes nothing. Registration returns a promise, which rejects if the name is already taken or the inputs are invalid. And to unregister, you don’t call a method at all: you abort the `AbortSignal` you passed at registration.[^ch04-3]
+The name must be 1 to 128 characters from a small ASCII set (letters, digits, underscore, hyphen and full stop), and the description can’t be empty.[^ch04-3] Everything the agent reads (title, description, schemas, annotations) sits in `naturalLanguageProperties`; a tool without that member is a generic web-to-web function the browser agent never sees (Chapter 5). The `inputSchema` and `outputSchema` are ordinary JSON Schema, and both are required inside `naturalLanguageProperties`. The `execute` callback receives the agent’s arguments as an object, plus a signal the browser uses to cancel the call. Whatever the callback returns must be a JSON value, and that value is what the agent gets back. `effectHint: 'none'` tells the agent this tool changes nothing. Registration returns a promise, which rejects if the name is already taken or the inputs are invalid. And to unregister, you don’t call a method at all: you abort the `AbortSignal` you put in the tool dictionary.[^ch04-3]
 
-The second listing shows the other side of the loop. Fjord Table embeds its own assistant widget. That in-page agent finds the tool and calls it with two methods.
+The second listing shows the other side of the loop. Fjord Table embeds its own assistant widget. That in-page agent discovers the tool with `ToolSource` and calls it with `tool.execute()`.
 
 **Listing 4.2** `fjord-table/dev/in-page-agent.js` (excerpt) — an in-page agent calling the tool
 
 ```js
-const tools  = await document.modelContext.getTools();
-const search = tools.find((t) => t.name === 'search_availability');
+const source = new ToolSource(window);
+const search = source.tools.find((t) => t.name === 'search_availability');
 
 const input = { date: '2026-11-20', time: '19:00', partySize: 4 };
-// Current spec text puts execution on the tool. Chrome's trial shape
-// puts it on document.modelContext. Feature-detect, do not sniff versions.
-const json = typeof search.execute === 'function'
-  ? await search.execute(input)
-  : await document.modelContext.executeTool(search, input);
-console.log(JSON.parse(json).slots);   // e.g. ["18:30", "19:00", "20:15"]
+// tool.execute() resolves to the JSON value the tool returned.
+const result = await search.execute(input);
+console.log(result.slots);   // e.g. ["18:30", "19:00", "20:15"]
 ```
 
-Both calls resolve to the stringified result in current spec text and in Chrome’s documented trial shape, which is why the widget parses it. A Chromium change behind the `WebMCPv2` flag is reported to resolve `tool.execute()` with the JavaScript value instead, as a follow-up. I have not verified that in a Chrome build, so do not code against an object return yet.[^ch04-dec] A browser’s built-in agent doesn’t use these methods. It gets the page’s tools through the browser’s own internal mechanism, which the spec calls an *observation*.[^ch04-6]
+`tool.execute()` resolves to the JSON value itself, not a string you parse. In the trial API in Chrome and Edge today, the same widget would discover with `document.modelContext.getTools()` and call `document.modelContext.executeTool(search, input)`, which resolves to a JSON string; Chapter 7 and Appendix E show that transition form, and the helper in Listing 5.3 normalises the result so callers see a value either way.[^ch04-dec] A browser’s built-in agent doesn’t use these methods. It gets the page’s tools through the browser’s own internal mechanism, which the spec calls an *observation*.[^ch04-6]
 
-> **Still in flux:** If you’ve read older blog posts, you’ve probably seen `navigator.modelContext` and methods called `provideContext()` and `clearContext()`. Both are gone. The two methods were removed from the draft on 5 March 2026 (pull request #132), and in May 2026 the `modelContext` object moved from `navigator` to `document`, scoped to each document (pull requests #177 and #184).[^ch04-11] December 2026 added a second move of the same kind. Registration, `waitForToolsUntil()` and the `toolactivated` and `toolcancel` events moved from `ModelContext` to `ToolManager` in spec text (pull request #416, 14 December), and execution moved onto the `Tool` object itself (pull request #420, 18 December), while Chrome’s trial kept the flat `document.modelContext` shape.[^ch04-dec] Some community polyfills and tutorials still use the old shapes. The listings in this book therefore show the flat form you can run in Chrome 159 and 160, with a helper that bridges to the spec form, and Appendix D collects the migration notes. Treat any WebMCP snippet without a date on it with suspicion.
+> **Still in flux:** If you’ve read older blog posts, you’ve probably seen `navigator.modelContext` and methods called `provideContext()` and `clearContext()`. Both are gone. The two methods were removed from the draft on 5 March 2026 (pull request #132), and in May 2026 the `modelContext` object moved from `navigator` to `document`, scoped to each document (pull requests #177 and #184).[^ch04-11] The specification has moved again since: registration to `window.toolManager` (pull request #416, 14 December), execution onto the `Tool` object (#420, 18 December), discovery to `ToolSource` (#435, 23 December). Chrome and Edge trials still expose the outgoing `document.modelContext` API, and Chrome’s documentation still teaches it.[^ch04-dec] Some community polyfills and tutorials use older forms still. The listings in this book therefore write the specified tool and register it through one transition helper, and Appendix D collects the migration notes. Treat any WebMCP snippet without a date on it with suspicion.
 
 Notice what Listing 4.1 doesn’t do. It doesn’t open a port, mint a token or describe Fjord Table’s backend. It wraps a function the site already had and puts the result on screen. The explainer calls this goal *code reuse*: “Any task that a user can accomplish through a page’s UI can be turned into a tool by reusing much of the page’s existing client-side code.”[^ch04-7]
 
@@ -240,17 +251,18 @@ If you build on WebMCP, it helps to understand its governance, because that’s 
 
 *The browser processes.* Next to the Community Group run each vendor’s own shipping processes. In Chromium, a feature moves through public “intents” on the blink-dev mailing list, developer trials and origin trials, and the Chrome Platform Status entry lists the owners and links each step.[^ch04-19] An origin trial lets real sites use an experimental feature on their own origin with a token, for a limited number of releases. It exists to gather feedback, and the API can change between releases.
 
-## Status and standards politics, December 2026
+## Status and standards politics
 
-The November picture in this section was checked on 2 November 2026. The December update below was checked on 23 December 2026 against Chrome’s updates page, Chrome’s imperative API documentation and the spec text through pull request #429. Some of it will have moved by the time you read it. Chapter 15 returns to it in depth. For now, here is the picture.
+The picture in this section was checked on 30 December, against the specification text through pull request #445, Chrome’s Intent to Ship, Chrome’s and Microsoft’s developer documentation, and the vendors’ own announcements. Some of it will have moved by the time you read it. Chapter 15 returns to it in depth. For now, here is the picture.
 
-**Table 4.2 — Where WebMCP stands, 23 December 2026**
+**Table 4.2 — Where WebMCP stands, checked 30 December**
 
 | Party | Position or state | Source |
 |---|---|---|
-| Specification | Draft Community Group Report. Not on the W3C standards track. Spec text through pull request #429 (22 December 2026) has `window.toolManager`, nested `naturalLanguageProperties` and `tool.execute()` | Spec, pull requests #416, #420 and #429[^ch04-2][^ch04-dec] |
-| Chrome | Origin trial from Chrome 149, flat `document.modelContext` shape. Chrome 159 stable 8 December 2026. Chrome 160 early stable 9 December, full stable scheduled 5 January 2027. Extension of the old API trial to Chrome 166 was requested on 11 December and reported on 17 December, not primary-verified for this edition | Chrome updates page and imperative API documentation[^ch04-dec][^ch04-19] |
-| Microsoft Edge | Origin trial from Edge 150 (released 2 July 2026). Expiry was shown as 30 March 2027 in November and reported as 25 May 2027 on 17 December | Edge origin trials and Edge 150 release notes[^ch04-28][^ch04-dec] |
+| Specification | One evolving Draft Community Group Report, dated 24 December, repository text through pull request #445 (29 December). Not on the W3C standards track. The specified API is `window.toolManager.registerTool(tool)`, `naturalLanguageProperties`, `ToolSource` discovery and `tool.execute()` resolving to a JSON value | Spec, pull requests #416, #417, #420, #426, #435 and #445[^ch04-2][^ch04-dec] |
+| Chrome | Origin trial of the outgoing API from Chrome 149 (`document.modelContext`), local flag `chrome://flags/#enable-webmcp-testing`. Intent to Ship the specified API targeting Chrome 162, scheduled stable 2 February 2027, approval pending when checked; outgoing trial extended, removal planned in Chrome 166 | Chrome for Developers; Intent to Ship, blink-dev, 23 December[^ch04-dec][^ch04-19] |
+| Microsoft Edge | Origin trial of the outgoing API; Microsoft documents testing in Edge 159 or later, flag “WebMCP for testing” in `edge://flags`, trial expiry 25 May 2027 | Microsoft Learn and Edge origin-trial portal[^ch04-28][^ch04-dec] |
+| Opera | Built-in AI uses websites’ WebMCP tools (outgoing API), announced 10 December, in Opera One, GX, Air and Neon | Opera press release[^ch04-dec] |
 | Mozilla (Firefox) | Position moved from “neutral” to “positive” on 16 December 2026, tied to generic tool calling. That is not a shipping decision | standards-positions #1412[^ch04-9][^ch04-dec] |
 | Apple (WebKit) | Position recorded as “oppose” | standards-positions #670[^ch04-15] |
 | W3C TAG | Early review still open, labelled “Missing: Multi-stakeholder support”. An early, non-resolution comment was posted on 26 October 2026 | design-reviews #1238[^ch04-13] |
@@ -259,7 +271,11 @@ The November picture in this section was checked on 2 November 2026. The Decembe
 
 ### The Chromium side
 
-Google’s Chrome Platform Status entry records the origin trial as running from Chrome 149 to 156, with an extension through Chrome 162 added on 28 September 2026. Its stated reason: “OT feedback has suggested improvements to the API, which we are implementing.”[^ch04-19] December reporting describes a second extension request, made on 11 December 2026, to keep the old flat API in origin trial through Chrome 166 while Chrome ships a WebMCP based on the new API before Chrome 166. The registration page was reported on 17 December as showing Chrome 149 to 166, ending 25 May 2027. I could not primary-verify that registration page or Chrome Status for this edition, so treat the 166 date as strongly indicated rather than settled, and check the registration page before you plan around it.[^ch04-dec] No Intent to Ship was found in the sources checked. Chrome 156, the release this book’s probes ran on, reached stable on 20 October 2026. Those probes are historical observations now. The demo suites behind them were re-run on Chromium 156 on 23 December 2026 and passed. They were not re-run on Chrome 159 or 160.[^ch04-27] Microsoft runs its own origin trial, first listed in the release notes for Edge 150 (released 2 July 2026). Its trial page gave an expiry date of 30 March 2027 in November, and the expiry was reported as 25 May 2027 on 17 December.[^ch04-28][^ch04-dec] For local testing, there is a flag (`chrome://flags/#enable-webmcp-testing`), and Chrome publishes an inspector extension and an example agent extension for trying tools out.[^ch04-4]
+Chrome’s own words are the clearest summary of the transition. Its Intent to Ship, filed on blink-dev on 23 December, describes the specified API, including generic tools without natural-language metadata, and calls the trial API “an older version of this API with a different shape”. It targets shipping the specified API in Chrome 162, scheduled for stable on 2 February 2027, enabled for all users. It extends the older API’s origin trial to give partners time to upgrade, with removal planned in Chrome 166. When this edition was checked, approval of the intent was still pending and Chrome Platform Status still listed the feature as proposed, so read 162 as a target, not a promise.[^ch04-dec] Chrome’s developer documentation, meanwhile, still teaches the trial API and does not mention `toolManager` at all. The specification is ahead; the documentation lags. That is the whole story, and it is why this book teaches the specified API with a transition helper rather than teaching the trial API as if it were the destination.
+
+Microsoft documents the same trial stage for Edge: WebMCP available for testing in Edge 159 or later, behind the “WebMCP for testing” flag locally, or through its origin trial for real visitors, with the trial expiring on 25 May 2027. Microsoft’s own framing is “ready for testing”, and this book keeps it.[^ch04-28][^ch04-dec] Opera announced on 10 December that its built-in AI can use websites’ WebMCP tools in Opera One, GX, Air and Neon, registering through the outgoing `modelContext` API. That is an agent consuming page tools today, on the outgoing API, and Chapter 15 treats it as exactly that.[^ch04-dec]
+
+Chrome 156, the release this book’s probes ran on, reached stable on 20 October 2026. Those probes are historical observations of the trial API, dated where they appear. For local testing today there is a flag in each browser (`chrome://flags/#enable-webmcp-testing` in Chrome, “WebMCP for testing” in `edge://flags`), and Chrome publishes an inspector extension and an example agent extension for trying tools out.[^ch04-4][^ch04-27]
 
 ### Mozilla: from neutral to positive, with conditions
 
@@ -287,7 +303,7 @@ The replacement is a draft charter for a new Agentic Web Working Group. Its norm
 >
 > *User confirmation.* Chrome’s security guidance mentions a `requestUserInteraction()` method for asking the user for input during a tool call, but current spec text contains no such method. Issue #165 is still discussing elicitation, and pull request #204, still open on 2 November 2026, proposes replacing it with a `requestUserInput()` method modelled on MCP elicitation.[^ch04-32]
 >
-> *The shape of a tool.* Pull request #348 merged on 19 November 2026. `getTools()` returns a `Tool` interface, and the window member is `source`. The object is in Chrome starting at 160.0.8173.0. Chapter 7 uses it, and Appendix E is the migration for code that still has to run on earlier Chrome.[^ch04-33] December then split the API in two. Spec text has `window.toolManager.registerTool()` with nested `naturalLanguageProperties`, `tool.execute()`, and `document.modelContext` reduced to `getTools()` plus `toolchange`. Chrome 159 stable and Chrome 160 early stable keep flat registration and `executeTool()` on `document.modelContext`. A tool registered without `naturalLanguageProperties` in the spec shape is a generic tool. Other documents can discover and execute it, subject to the origin gates in Chapter 7, but the browser agent does not see it.[^ch04-dec]
+> *The specified API is still moving.* The redesign landed in the specification between 14 and 29 December: `toolManager` and `naturalLanguageProperties` (#416, #417), `tool.execute()` (#420) resolving to a JSON value (#426), `ToolSource` replacing `document.modelContext` discovery (#435), enum annotations (#407), renamed origin options (#439), the `tool-composition` permissions policy (#433), the removal of the `toolactivated` and `toolcancel` events (#438), and single-argument `registerTool()` with `signal` inside the tool (#445, “matching Chromium’s implementation”). The Intent to Ship itself warns of small renaming questions still being resolved. A tool registered without `naturalLanguageProperties` is a generic tool: other documents can discover and execute it, subject to the origin gates in Chapter 7, but the browser agent does not see it.[^ch04-dec][^ch04-33]
 >
 > *Who sees which tools.* An open question in the explainer proposes a keyword that would let authors control whether the built-in browser agent can see a tool, with different defaults for top-level pages and iframes.[^ch04-5]
 >
@@ -297,7 +313,7 @@ The replacement is a draft charter for a new Agentic Web Working Group. Its norm
 >
 > *The Working Group charter.* The Agentic Web Working Group charter is a draft in refinement. Its scope, its deliverables and even whether it’s approved with WebMCP in it can still change.[^ch04-30]
 
-None of this means WebMCP is going away. It means the honest description of WebMCP in late December 2026 is this: a well-resourced, actively developed proposal with two origin trials, a spec that has just changed shape faster than Chrome’s documented trial API, and a serious, unresolved debate about whether the web needs it in this form. So build on it the way you build on any experimental web feature. Make it a progressive enhancement over a site that works without it, and keep your tools close to logic you already have, so that following an API change stays cheap.
+None of this means WebMCP is going away. The honest description is this: one evolving specification, ahead of the trial API and documentation in Chrome and Edge, with an Intent to Ship targeting Chrome 162 and a serious, unresolved debate about whether the web needs it in this form. So build on it the way you build on any experimental web feature. Write the specified tool, register it through one transition helper, make it a progressive enhancement over a site that works without it, and keep your tools close to logic you already have, so that following an API change stays cheap.
 
 ## What this means for your product
 
@@ -311,17 +327,17 @@ For web developers, the message is simpler. The API surface is small, the hard p
 
 ## Bridge to Part II
 
-Part II turns to the API in detail. Chapter 5 takes Listing 4.1 apart line by line: feature detection and secure contexts, the name and schema rules, what happens to return values, and how unregistration works. Chapter 6 covers the four annotation hints, the step-by-step lifecycle of a call, cancellation and errors. Chapter 7 moves to the multi-frame world of `exposedTo`, `getTools()` and page-embedded agents. Chapter 8 returns to Fjord Table’s plain HTML forms and the declarative API, which is out of the spec but still in the browser.
+Part II turns to the API in detail. Chapter 5 takes Listing 4.1 apart line by line: feature detection and secure contexts, the name and schema rules, what happens to return values, and how unregistration works. Chapter 6 covers the annotation hints, the step-by-step lifecycle of a call, cancellation and errors. Chapter 7 moves to the multi-frame world of `exposedToOrigins`, `ToolSource` and page-embedded agents. Chapter 8 returns to Fjord Table’s plain HTML forms and the declarative API, a Chrome-documented trial surface that is not in the specification text.
 
 ## Chapter summary
 
-- WebMCP is a proposed web API that lets a page register JavaScript *tools* (a name, a description, JSON Schemas and an async callback), so agents can call them instead of scraping and clicking. Chrome’s trial registers them flat on `document.modelContext`. Current spec text registers them on `window.toolManager`, with the model-facing fields nested in `naturalLanguageProperties`. Write the flat form and bridge it with the helper in Listing 5.3.
+- WebMCP is a proposed web API that lets a page register JavaScript *tools* (a name, a description, JSON Schemas and an async callback), so agents can call them instead of scraping and clicking. The specified API registers them on `window.toolManager`, with the agent-facing fields nested in `naturalLanguageProperties`. Write the specified tool and register it through the transition helper in Listing 5.3, which adapts it to the trial API in Chrome and Edge today.
 - It addresses the *actuation tax* (brittle, slow, ambiguous agent interaction with human-first UIs) without the costs of backend integrations: bypassing your interface, duplicating state and auth, and running a separate server.
 - Tools run in the user’s live tab, with the user’s session and in front of the user. They are ephemeral and tab-bound, and the browser mediates every call.
 - WebMCP borrows MCP’s vocabulary but not its protocol: there is no JSON-RPC, it offers tools only, any agent with access to the rendered page can call them, and the format for agents is left to the browser. Google frames the two as complementary: MCP is the call centre, WebMCP the in-store expert. The TAG has asked whether the name should change to something like “Tools”.
 - The design rejected adopting MCP directly, static manifests and a pure `toolcall` event. WebKit argues for a different alternative altogether: better HTML and ARIA.
 - Its roots include community prototypes by Jason McGhee and Alex Nahas (MCP-B), Google’s script-tools work and a joint Microsoft–Google explainer published in August 2025, now incubated in the W3C Web Machine Learning Community Group.
-- As of 23 December 2026 it is a Community Group draft, with spec text through pull request #429 (22 December 2026), in origin trials in Chrome (from 149, flat shape, Chrome 159 stable and Chrome 160 in early stable) and Edge (from 150), with Mozilla positive since 16 December, WebKit opposed and a TAG review that has shared concerns but no resolution. Extension of Chrome’s old-API trial to Chrome 166 was requested on 11 December and reported on 17 December. It was not primary-verified for this edition. The plan to move it into the WebML Working Group was dropped after Apple warned of a formal objection, and a draft Agentic Web Working Group charter takes WebMCP as the initial input for its “Site Capabilities for Agents” deliverable. Build on it as a progressive enhancement.
+- Checked on 30 December, it is a Community Group draft dated 24 December with repository text through pull request #445 (29 December), in origin trials of the outgoing API in Google Chrome (from 149) and Microsoft Edge (testing documented in Edge 159 or later), with Chrome targeting the specified API at Chrome 162 and removal of the outgoing API planned in Chrome 166. Mozilla is positive, WebKit opposed, and the TAG review has shared concerns but no resolution. The plan to move it into the WebML Working Group was dropped after Apple warned of a formal objection, and a draft Agentic Web Working Group charter takes WebMCP as the initial input for its “Site Capabilities for Agents” deliverable. Build on it as a progressive enhancement.
 
 ## Notes
 
@@ -359,4 +375,4 @@ Part II turns to the API in detail. Chapter 5 takes Listing 4.1 apart line by li
 [^ch04-32]: Chrome for Developers, “WebMCP tool security” (updated 1 September 2026, retrieved November 2026) <https://developer.chrome.com/docs/ai/webmcp/secure-tools>, webmachinelearning/webmcp issue #165, “WebMCP elicitation via requestUserInteraction()”, and pull request #204, “Replace requestUserInteraction with requestUserInput” (open, last updated 29 October 2026). <https://github.com/webmachinelearning/webmcp/pull/204>
 [^ch04-33]: Dominic Farolino, “Introduce the `Tool` interface”, webmachinelearning/webmcp pull request #348 (opened 15 October 2026, merged 19 November 2026). The published draft that includes it is dated 23 November 2026. <https://github.com/webmachinelearning/webmcp/pull/348>
 [^ch04-34]: Chrome for Developers, “Build your user’s agentic workflows with WebMCP tools”, by André Cipriani Bandarra and Maxim Salnikov (published 26 August 2026, updated 30 October 2026, retrieved November 2026), section “Define the user goal”. <https://developer.chrome.com/docs/ai/webmcp/build-tools>
-[^ch04-dec]: December 2026 actualization, checked 23 December 2026. Chrome for Developers, “WebMCP API updates” (published 26 November 2026, updated 14 December 2026) for `outputSchema` in Chrome 159, the `Tool` interface and `waitForToolsUntil()` in Chrome 160, and Chrome 160 stable on 5 January 2027 <https://developer.chrome.com/docs/ai/webmcp/updates>, and “Imperative API” (updated 26 November 2026) for the flat `document.modelContext` shape Chrome documents <https://developer.chrome.com/docs/ai/webmcp/imperative-api>. WebMCP specification text read 23 December 2026, through pull request #429 (22 December 2026), with pull request #416 (14 December 2026, `ToolManager` and `naturalLanguageProperties`), pull request #417 (16 December 2026, `naturalLanguageProperties` optional as a whole) and pull request #420 (18 December 2026, `tool.execute()`, `Promise<DOMString>`) <https://webmachinelearning.github.io/webmcp/> <https://github.com/webmachinelearning/webmcp/pull/416> <https://github.com/webmachinelearning/webmcp/pull/420> <https://github.com/webmachinelearning/webmcp/pull/429>. The Chromium `WebMCPv2` flag and the planned JavaScript-value return from `tool.execute()` are from Chromium change text quoted in pull request #420. The demo suites and the book build were run on 23 December 2026, on Chromium 156, and passed. No Chrome 159, Chrome 160 or `toolManager` build was run, and `window.toolManager` was not verified in a Chrome stable or origin-trial build. The spec-shape helper behaviour was exercised against a `toolManager` mock only. Mozilla’s move to positive on 16 December 2026, Opera support listed on 10 December 2026, and the reported origin-trial extension to Chrome 166 ending 25 May 2027 are second-hand December reporting, not primary-verified here. The origin-trial registration page and Chrome Status returned no extractable text in this check.
+[^ch04-dec]: Status checked 30 December 2026. WebMCP specification, Draft Community Group Report dated 24 December 2026, repository text through pull request #445 (29 December 2026): `window.toolManager` and `naturalLanguageProperties` (#416, 14 December; #417, 16 December), `tool.execute()` (#420, 18 December) resolving to a JSON value (#426, 23 December), `ToolSource` replacing `document.modelContext` discovery (#435, 23 December), `tool-composition` policy (#433), `toolactivated`/`toolcancel` removed (#438), enum annotations (#407), `exposedToOrigins`/`composedUnderAncestorOrigins` (#439), single-argument `registerTool()` (#445). <https://webmachinelearning.github.io/webmcp/>. Chrome, “Intent to Ship: WebMCP”, blink-dev, 23 December 2026: specified API targeting Chrome 162 (scheduled stable 2 February 2027), older API origin trial extended, removal planned in Chrome 166, approval pending when checked. <https://groups.google.com/a/chromium.org/g/blink-dev/c/2EcldxQtHjE>. Chrome for Developers, “WebMCP” (updated 29 December 2026) and “Imperative API” (updated 26 November 2026), still teaching the trial API, with no mention of `toolManager`. <https://developer.chrome.com/docs/ai/webmcp>. Microsoft Learn, “WebMCP in Microsoft Edge”: testing in Edge 159 or later, origin trial expiring 25 May 2027. <https://learn.microsoft.com/en-us/microsoft-edge/web-ai/webmcp>. Opera press release, 10 December 2026. <https://press.opera.com/2026/12/10/opera-webmcp-browser-ai/>.
