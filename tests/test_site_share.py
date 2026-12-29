@@ -38,6 +38,10 @@ class ShareCardTests(unittest.TestCase):
         self.assertIn('"@type": "Book"', build)
         self.assertIn("json_ld=True", build)  # homepage structured data
         self.assertIn('(out / "llms.txt")', build)
+        self.assertIn('ISBN_PDF = "978-82-94368-01-3"', build)
+        self.assertIn('ISBN_EPUB = "978-82-94368-00-6"', build)
+        self.assertIn('"isbn": [ISBN_PDF, ISBN_EPUB]', build)
+        self.assertIn("{ISBN_LINE}", build)
 
 
 if __name__ == "__main__":

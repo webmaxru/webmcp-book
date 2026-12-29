@@ -79,6 +79,10 @@ ANALYTICS = '<!-- Cloudflare Web Analytics --><script type=\'module\' src=\'http
 OG_IMAGE_PATH = "assets/og-share-card.png"
 PUBLISHER = "Future Skills by Maxim Salnikov"
 PRICE_USD = 39  # launch price, for JSON-LD and llms.txt only; no price in visible copy
+# ISBNs for the third edition (Future Skills by Maxim Salnikov, prefix 978-82-94368).
+ISBN_PDF = "978-82-94368-01-3"
+ISBN_EPUB = "978-82-94368-00-6"
+ISBN_LINE = f"ISBN {ISBN_PDF} (PDF) \u00b7 {ISBN_EPUB} (EPUB)"
 
 def og_image_url(cfg):
     return cfg["site_url"].rstrip("/") + "/" + OG_IMAGE_PATH
@@ -92,6 +96,11 @@ def book_json_ld(cfg):
         "author": {"@type": "Person", "name": cfg["author"]},
         "publisher": {"@type": "Organization", "name": PUBLISHER},
         "bookEdition": cfg.get("edition", "").split(",")[0].strip(),
+        "isbn": [ISBN_PDF, ISBN_EPUB],
+        "workExample": [
+            {"@type": "Book", "name": f"{cfg['title']} (PDF)", "bookFormat": "https://schema.org/EBook", "isbn": ISBN_PDF},
+            {"@type": "Book", "name": f"{cfg['title']} (EPUB)", "bookFormat": "https://schema.org/EBook", "isbn": ISBN_EPUB},
+        ],
         "inLanguage": cfg.get("language", "en"),
         "description": cfg["description"],
         "url": site,
@@ -162,6 +171,7 @@ def footer_html(cfg, root=""):
         meta.append(esc(tw))
     return (f'<p>{first} Free to read online; the text may not be republished without permission.</p>'
             f'<p class="meta">{" · ".join(meta)} · <a href="{root}releases.html">Release history</a></p>'
+            f'<p class="meta">{ISBN_LINE}</p>'
             f'<p><a href="{esc(cfg["buy_url"])}" rel="noopener">Buy the PDF + EPUB</a> · <a href="{esc(cfg["newsletter_url"])}" rel="noopener">Newsletter</a> · '
             f'<a href="{esc(cfg["contact_url"])}" rel="noopener">For publishers: contact {esc(cfg["author"])}</a> · '
             f'<a href="{esc(cfg["demo_url"])}" rel="noopener">Demo code (MIT)</a></p>' + ANALYTICS)
@@ -311,7 +321,7 @@ def llms_txt(cfg, secs, site):
              f"By {cfg['author']}. Published by {PUBLISHER}. {cfg.get('edition', '')} "
              f"(version {bookmd.book_version(cfg)}). The HTML edition is free to read online; "
              f"the PDF and EPUB are sold on Gumroad for ${PRICE_USD} at launch, with updates "
-             "included while WebMCP changes.", "",
+             "included while WebMCP changes.", f"{ISBN_LINE}.", "",
              "## The book", "",
              f"- [Read the free HTML edition]({site}): the full text, chapter by chapter",
              f"- [Buy the PDF + EPUB]({cfg['buy_url']}): ${PRICE_USD} launch price on Gumroad",
@@ -409,7 +419,8 @@ def write_index(cfg, secs, out, site):
            f'</div></div></section>')
     copyright_ = "".join(f"<p>{esc(l)}</p>" for l in bookmd.copyright_lines(cfg))
     footer = (copyright_ + f'<p class="meta">{esc(bookmd.edition_line(cfg))} · <a href="releases.html">Release history</a> · '
-              f'<a href="about.html">About the author</a></p>' + ANALYTICS)
+              f'<a href="about.html">About the author</a></p>'
+              f'<p class="meta">{ISBN_LINE}</p>' + ANALYTICS)
     page = fill(tpl("index.html"), **common(cfg, "", f'{cfg["title"]}: {cfg["subtitle"]}', cfg["description"], site, "index", "book", json_ld=True),
                 body=hero + contents + cta + TRILOGY_BAND, footer=footer)
     (out / "index.html").write_text(page, encoding="utf-8")
