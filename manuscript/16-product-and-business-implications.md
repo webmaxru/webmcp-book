@@ -118,16 +118,17 @@ export const toolCatalog = [
       'maximum price in NOK and an in-stock filter. Shows the results on ' +
       'the page and returns up to 10 products with SKU, name, price and rating.',
     journey: 'discover', owner: 'search', evalSuite: 'evals/search.jsonl',
-    annotations: { readOnlyHint: true },
+    annotations: { effectHint: 'none' },
   },
   {
     name: 'compare_products',
+    naturalLanguageProperties: {
     title: 'Compare products',
     description:
       'Compare 2 to 4 products side by side by SKU. Opens the comparison ' +
       'table on the page and returns the same rows: price, weight, rating, stock.',
     journey: 'decide', owner: 'search', evalSuite: 'evals/compare.jsonl',
-    annotations: { readOnlyHint: true },
+    annotations: { effectHint: 'none' },
   },
   {
     name: 'add_to_cart',
@@ -143,7 +144,7 @@ export const toolCatalog = [
     title: 'Show cart',
     description: 'Return the items in the cart with quantities and the total in NOK.',
     journey: 'buy', owner: 'checkout', evalSuite: 'evals/cart.jsonl',
-    annotations: { readOnlyHint: true },
+    annotations: { effectHint: 'none' },
   },
   {
     name: 'checkout',
@@ -152,7 +153,7 @@ export const toolCatalog = [
       'Open the checkout summary for the current cart. The customer reviews ' +
       'the order and places it with their own click; this tool never pays.',
     journey: 'buy', owner: 'checkout', evalSuite: 'evals/checkout.jsonl',
-    annotations: { consequentialHint: true },
+    annotations: { effectHint: 'consequential' },
   },
 ] as const satisfies readonly CatalogEntry[];
 
@@ -169,7 +170,7 @@ The other half of that question is how the team will know it worked. The good ne
 
 Look at what your callback receives. In the specification’s IDL, `execute` gets the input object and a `ToolExecuteCallbackOptions` dictionary whose only member is the `signal`.[^ch16-15] No caller identity, no agent name, no model, no conversation. The spec defines agents broadly (its introduction says tools can be invoked by “agents, browser’s agents, and assistive technologies”), and it doesn’t ask any of them to identify themselves to the page.[^ch16-16] Chrome’s comparison table is just as broad about who can call your tools: “Any agent or client with access to the rendered page (browsers, webviews, etc.)”.[^ch16-5]
 
-`ModelContext` also fires two events: `toolactivated`, dispatched when the execution of a tool begins, and `toolcancel`, dispatched when an execution is cancelled. Both carry only a `toolName`.[^ch16-17] In my tests on 2 November 2026, Chromium 156 with the WebMCP testing flag fired `toolactivated` on `document.modelContext` for each in-page `executeTool()` call, in the same order as the calls.[^ch16-2] The events are handy for a lightweight counter that doesn’t touch tool code, but they can’t tell you whether a call succeeded.
+During the transition the trial API also fires `toolactivated` and `toolcancel` events at `document.modelContext`; the specified API removed the lifecycle events, so count activations by wrapping `execute` (Chapter 14).
 
 The declarative API, which Chapter 8 covers and which left the specification on 8 October 2026, adds an `agentInvoked` member to `SubmitEvent` so that form handlers can tell agent submissions from human ones.[^ch16-18] The imperative API has no equivalent, and it doesn’t need one: a call to `execute` *is* an agent call. Even `agentInvoked` is not settled ground. In the W3C charter discussion at the end of October, Shopify’s Ilya Grigorik called it “unspecified and incomplete” and asked for a general way to attribute agent-originated interaction to the page it acts on (webmcp issue #365).[^ch16-26]
 
@@ -201,6 +202,7 @@ export function withMeasurement(
 ): WebMCP.ModelContextTool {
   return {
     ...tool,
+    },
     async execute(input, options) {
       const started = performance.now();
       const done = (outcome: Outcome, code?: string) =>
@@ -409,7 +411,7 @@ The numbers come from Chrome’s tool-security guidance, which recommends 500 ch
 | Agent metrics | Analytics | Product | Weekly report (Table 16.3) |
 | Spec and trial tracking | One named engineer | Tech lead | Release notes reviewed each Chrome milestone, versions pinned in test reports |
 
-The last row deserves emphasis. WebMCP is a Community Group draft in origin trials, and it changes. Chapter 15 records the churn, and Chapter 17 the open questions. Someone has to read the release notes, watch the issues that affect your tools and pin what each test run used. The Chrome guide puts it as “Record and isolate the specification revision, browser version, agent client, and model during testing to track compatibility drift.”[^ch16-25] And someone has to send the team’s findings back. Chrome’s origin-trial announcement describes the trial as a way of “gathering user feedback, with the goal of informing future iterations of the API”, and its documentation invites feedback on the API shape in the explainer’s repository and Chromium bugs for implementation problems.[^ch16-23][^ch16-22] A company that runs WebMCP in production and never reports what it learned is leaving its influence on the standard unused. Sending findings back is a low-cost way to influence the standard.
+The last row deserves emphasis. WebMCP is a Community Group draft in origin trials in Chrome and Edge, targeting Chrome 162, and it changes. Chapter 15 records the churn, and Chapter 17 the open questions. Someone has to read the release notes, watch the issues that affect your tools and pin what each test run used. The Chrome guide puts it as “Record and isolate the specification revision, browser version, agent client, and model during testing to track compatibility drift.”[^ch16-25] And someone has to send the team’s findings back. Chrome’s origin-trial announcement describes the trial as a way of “gathering user feedback, with the goal of informing future iterations of the API”, and its documentation invites feedback on the API shape in the explainer’s repository and Chromium bugs for implementation problems.[^ch16-23][^ch16-22] A company that runs WebMCP in production and never reports what it learned is leaving its influence on the standard unused. Sending findings back is a low-cost way to influence the standard.
 
 > **Still in flux:** a few open threads could change these plans.
 >
@@ -466,7 +468,6 @@ Chapter 17 turns from today’s plan to the open questions (output schemas, stre
 [^ch16-14]: WebMCP specification, Draft Community Group Report, 27 October 2026, §6.3.2 Misrepresentation of Intent (including §6.3.2.2 Misalignment Types). <https://webmachinelearning.github.io/webmcp/#security-privacy>
 [^ch16-15]: WebMCP specification, Draft Community Group Report, 27 October 2026, §4.2 ModelContext interface, §4.2.2 ToolExecuteCallbackOptions dictionary and the IDL index. <https://webmachinelearning.github.io/webmcp/#api>
 [^ch16-16]: WebMCP specification, Draft Community Group Report, 27 October 2026, §1 Introduction and §2 Terminology. <https://webmachinelearning.github.io/webmcp/>
-[^ch16-17]: WebMCP specification, Draft Community Group Report, 27 October 2026, §4.3 Events (§4.3.1 ToolActivatedEvent, §4.3.2 ToolCancelEvent). <https://webmachinelearning.github.io/webmcp/#api>
 [^ch16-18]: WebMCP, “Declarative API Explainer”, section “Events” (`SubmitEvent.agentInvoked` and `respondWith()`). The declarative API was removed from the specification by pull request #338, merged 8 October 2026. <https://github.com/webmachinelearning/webmcp/blob/main/declarative-api-explainer.md>
 [^ch16-19]: WebMCP explainer, “Best Practices”: “Tool Strategy and Budget” and “Keeping agent-facing parts of a tool definition updated”. <https://github.com/webmachinelearning/webmcp#best-practices>
 [^ch16-20]: WebMCP, “Browser and Agent Implementation Status” (the project’s own page, unchanged since before 15 October 2026 and read again on 2 November 2026, vendor claims not independently confirmed). <https://github.com/webmachinelearning/webmcp/blob/main/implementation-status.md>

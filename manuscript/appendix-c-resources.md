@@ -6,11 +6,11 @@
 
 WebMCP keeps moving after a book is printed, so this appendix is less a reading list than a map of where to look. It lists the primary sources the chapters rely on, grouped by who publishes them, with one line on what each one is good for. Then it maps the folders of the book’s demos repository to the chapters, and it ends with a short routine for tracking changes.
 
-The resources in this edition were fetched again on 2 November 2026, with two kinds of exception you should know about. The polyfill entry in Section C.7 was checked on 18 November 2026. The December entries below were checked on 23 December 2026 and are marked as such.[^appc-dec] The npmjs.com package pages serve a bot check to scripts, so for packages I give the npm registry’s own record, which is what `npm install` reads. And the book’s own repositories in Section C.9 open only for readers who have access to them.[^appc-2] Dates in the annotations are the dates printed on the pages themselves.
+Present-tense resource status was checked on 30 December 2026. Dated fetch notes stay as history.
 
 ## C.1 The specification and its repository
 
-- **WebMCP specification (Draft Community Group Report).** The normative text: the IDL, the algorithms, the security and privacy sections. Check the date under the title first. It read 27 October 2026 when checked on 2 November 2026, and since that draft the spec has four editors. This edition pins the December text by pull request, through #429 (22 December 2026, accessed 23 December), because the rendered header date was not independently verified in that check. That text has `window.toolManager`, `naturalLanguageProperties` and `tool.execute()`. *Chapters 4–7 and Appendix A.*
+- **WebMCP specification (Draft Community Group Report).** The normative text: the IDL, the algorithms, the security and privacy sections. The draft is dated 24 December 2026 and the repository text is newer, through pull request #445 of 29 December. It is not a W3C Standard and not on the Standards Track. <https://webmachinelearning.github.io/webmcp/>
   <https://webmachinelearning.github.io/webmcp/>
 - **The webmcp repository and explainer.** The README is the explainer: goals, use cases, open questions and the “Future Exploration” notes. *Chapters 4 and 17.*
   <https://github.com/webmachinelearning/webmcp>
@@ -20,7 +20,7 @@ The resources in this edition were fetched again on 2 November 2026, with two ki
   <https://github.com/webmachinelearning/webmcp/pulls>
 - **Commit history.** The fastest way to date a change. The move of the `modelContext` getter from `Navigator` to `Document` (27 May 2026), the removal of `provideContext()` (5 March 2026), of the declarative API (8 October 2026) and the December moves to `toolManager` (#416) and `tool.execute()` (#420) are all single commits here. *Appendix D.*
   <https://github.com/webmachinelearning/webmcp/commits/main>
-- **Implementation status.** The project’s own list of browsers and agents that support WebMCP, from Chrome’s origin trial to Brave Leo and ChatGPT Desktop. Opera AI and Neon Chat were added on 10 December 2026. *Chapter 15.*
+- **Implementation status.** The project’s own list of browsers and agents. Read it against the named claims in Chapter 15: WebMCP is in origin trials in Google Chrome and Microsoft Edge, targeting Chrome 162, and Opera announced on 10 December 2026 that its built-in AI uses WebMCP page tools on the trial API.
   <https://github.com/webmachinelearning/webmcp/blob/main/implementation-status.md>
 - **Declarative API explainer.** Where the HTML form attributes went when they left the spec. *Chapter 8.*
   <https://github.com/webmachinelearning/webmcp/blob/main/declarative-api-explainer.md>
@@ -43,11 +43,11 @@ Chrome’s WebMCP documentation is a small set of pages, and they change more of
 
 - **WebMCP** (published 18 May 2026, updated 7 October 2026). Chrome’s overview: the definition of *actuation*, how to turn on `chrome://flags/#enable-webmcp-testing`, the origin trial, the Permissions Policy and the extensions Chrome recommends for testing. *Chapters 1, 4 and 9.*
   <https://developer.chrome.com/docs/ai/webmcp>
-- **Imperative API** (updated 26 November 2026). Chrome’s guide to the flat trial shape, `document.modelContext.registerTool()` and friends, with version notes and the framework section, which points React developers to `use-webmcp-tool` and Vue developers to `@vueuse/core`. It predates the draft’s December `toolManager` move, so read it as the shape Chrome runs, not the shape the draft defines. *Chapters 5, 6 and 10.*
+- **Imperative API** (updated 26 November 2026). Chrome’s guide to the trial API, `document.modelContext.registerTool()` and friends. It does not teach the specified API; read it as trial documentation, with version notes and the framework section, which points React developers to `use-webmcp-tool` and Vue developers to `@vueuse/core`. It predates the draft’s December `toolManager` move, so read it as the shape Chrome runs, not the shape the draft defines. *Chapters 5, 6 and 10.*
   <https://developer.chrome.com/docs/ai/webmcp/imperative-api>
 - **WebMCP API updates** (published 26 November 2026, updated 14 December 2026). Chrome’s own changelog of API additions, behaviour changes and breaking changes by milestone, from Chrome 147 to 160. This is where Chrome 159 `outputSchema` and Chrome 160 `Tool` objects and `waitForToolsUntil()` are documented. *Chapters 9, 14 and 15.*
   <https://developer.chrome.com/docs/ai/webmcp/updates>
-- **Declarative API** (updated 25 September 2026). The form attributes, events and CSS pseudo-classes that still ship in Chrome’s trial, out of the specification since 8 October 2026 and still out of it in December. *Chapter 8.*
+- **Declarative API** (updated 25 September 2026). The form attributes, events and CSS pseudo-classes of the Chrome-documented trial surface, out of the specification since 8 October 2026. *Chapter 8.*
   <https://developer.chrome.com/docs/ai/webmcp/declarative-api>
 - **When to use WebMCP and MCP** (published 11 March 2026, updated 27 October 2026). Chrome’s side-by-side of the two, rewritten in October with a new comparison table (“Tools only” for WebMCP against MCP’s tools, resources and prompts). *Chapters 4 and 16.*
   <https://developer.chrome.com/docs/ai/webmcp/compare-mcp>
@@ -77,7 +77,7 @@ Chrome’s WebMCP documentation is a small set of pages, and they change more of
   <https://developer.chrome.com/docs/web-platform/origin-trials>
 - **Third-party origin trials.** How an embedded script, such as a widget vendor’s, can register for a trial across the sites that embed it. *Chapter 15.*
   <https://developer.chrome.com/docs/web-platform/third-party-origin-trials>
-- **Chrome Platform Status: WebMCP.** Chrome’s feature entry: status, trial milestones (Chrome 149 to 156, extended to 162, with a further extension to 166 reported in December 2026) and the reasons for the extensions. The December extension and its 25 May 2027 end date were not primary-verified for this edition. The page renders in script, and the JSON form below is easier to read and to watch. *Chapters 4 and 15.*
+- **Chrome Platform Status: WebMCP.** Chrome’s feature entry: status Proposed when checked, developer trial from Chrome 146, origin trial from 149, and the Intent to Ship the specified API targeting Chrome 162 filed on 23 December with approval pending. *Chapter 15.*
   <https://chromestatus.com/feature/5117755740913664>
   <https://chromestatus.com/api/v0/features/5117755740913664>
 - **Chromium Dash.** Which Chrome version is stable, beta, dev and canary today, and when the next one ships. On 2 November 2026 Chrome 156 was stable. On 23 December 2026 Chrome 159 was stable (since 8 December) and Chrome 160 was in early stable, with full stable scheduled for 5 January 2027. *Chapter 15.*
@@ -96,7 +96,7 @@ Chrome’s WebMCP documentation is a small set of pages, and they change more of
 
 ## C.3 Microsoft Edge
 
-- **Edge origin trial: WebMCP.** Registration for Edge’s trial, with a trial expiration date of 30 March 2027 as checked in November 2026 and 25 May 2027 in December reporting. Check the page. *Chapters 9 and 15.*
+- **Microsoft Learn: WebMCP in Microsoft Edge**, and **Edge origin trial: WebMCP**. Testing in Edge 159 and later behind the “WebMCP for testing” flag; origin trial expiry 25 May 2027. <https://learn.microsoft.com/en-us/microsoft-edge/web-ai/webmcp> *Chapter 15.*
   <https://developer.microsoft.com/en-us/microsoft-edge/origin-trials/trials/0b76fe60-b266-458e-a285-04e375c0c31a>
 - **What’s new in DevTools (Microsoft Edge 149).** Lists “WebMCP debugging” among the updates Edge takes from Chromium. *Chapter 14.*
   <https://learn.microsoft.com/en-us/microsoft-edge/devtools/whats-new/149>
@@ -255,7 +255,7 @@ The packages’ registry records (the npmjs.com pages show the same data to a br
 - **The website.** The web edition, built from the same manuscript, at its new home.
   <https://webmcp.salnikov.no>
 
-Every folder in the demos repository has a README that maps its files to listings, explains how to run the tests and records what passed. The listings are byte-identical to the book. On 23 December 2026 all 106 path-labelled listings were checked identical to their demo files, and most folders include a test that checks this against the chapter’s Markdown. The December dual-shape edits, Listings 9.1, 9.2, 9.3, 9.5, 9.9, 10.1, 10.8, 10.12, 15.2 and the new Listing D.6 among them, were re-run that day. All 20 demo projects passed on Chromium 156, in the flat shape. Behavioural tests ran against a small `document.modelContext` mock, a `toolManager` mock for the spec shape, and, wherever the API allowed, against Chromium 156 with `--enable-features=WebMCPTesting`. No Chrome 159, Chrome 160 or `toolManager` build was run. Table C.2 maps the folders to the chapters. Chapters 1 and 2 have no code, and Chapter 4’s first listing is the seed of `fjord-table/`, which Chapter 5 builds out.
+Every folder in the demos repository has a README that maps its files to listings, explains how to run the tests and records what passed. The listings in this edition were rewritten to the specified API; the demos repository is being brought back into sync with them, and its READMEs record which suites have been re-run against the new listings. Until a folder’s README says so, treat its dated results as trial-API history.
 
 **Table C.2 — Folders in the demos repository and what each one demonstrates**
 
@@ -275,7 +275,7 @@ Every folder in the demos repository has a README that maps its files to listing
 | `chapters/14-testing-debugging-evals/` | 14 | Testing in layers: unit tests for `execute`, a browser-contract suite, a driver for the DevTools Protocol’s WebMCP domain, an eval runner with a task suite for Fjord Table, and an instrumentation wrapper for real-user measurement. |
 | `chapters/15-browser-support-and-standards/` | 15 | Origin-trial tokens for Chrome and Edge (meta tags and headers), feature detection across WebMCP builds, and `standards-watch.mjs`, which snapshots seven primary sources and reports what changed. |
 | `chapters/16-product-and-business-implications/` | 16 | Trailhead’s tool catalog owned like product copy, a CI check for Chrome’s character budgets, a measurement wrapper and order attribution, in TypeScript. |
-| `chapters/17-the-road-ahead/` | 17 | Future-proofing: tools as plain data, one adapter that knows the API shape (feature detection, input validation, one signal for the whole catalog, and `waitForToolsUntil()` around that batch), and a probe that reports what a browser supports, from `navigator.modelContext` to whether `outputSchema` survives `getTools()` and whether `waitForToolsUntil` is a function. The printed 2 November probe result predates that field. |
+| `chapters/17-the-road-ahead/` | 17 | Future-proofing: tools as plain data, one adapter that knows both APIs (feature detection, input validation, one signal for the whole catalog, and `waitForToolsUntil()` around that batch), and a probe that reports what a browser supports, from `navigator.modelContext` to whether `outputSchema` survives `getTools()` and whether `waitForToolsUntil` is a function. The printed 2 November probe result predates that field. |
 | `appendices/a-api-reference/` | Appendix A | The WebMCP IDL and the 25 probes behind Appendix A’s tables, run in Chromium 156. |
 | `appendices/d-migration/` | Appendix D | Before-and-after migration listings, with the “after” code (including the all-or-nothing tool set) tested in Chromium 156. |
 | `appendices/e-tool-interface/` | Appendix E | `read-tool.js`, the `source`/`window` reader for Chrome 160 and earlier Chrome. A `null` `source` is skipped. Not part of the Chromium 156 probe set. |
@@ -289,7 +289,7 @@ Most of what dates this book shows up in six places first. A twenty-minute check
 1. **The spec’s date line and commit history.** If the date under the title has changed, read the commits since your last visit. Each one is small and dated.
 2. **New and closed issues.** Watch the repository on GitHub (Watch → Custom → Issues and Pull requests) and skim the titles. Chapter 17 lists the open questions most likely to change your code.
 3. **chromestatus and Chrome’s docs.** The JSON form of the feature entry changes when a trial is extended, a stage moves or a review lands. The “Last updated” dates on the pages in Section C.2 tell you which Chrome guide to re-read. Chrome’s WebMCP API updates page is the milestone changelog to read first.
-4. **The registration console.** Trial extensions and token expiry dates live there, not in any book. December’s reported extension to Chrome 166 is exactly the kind of date to confirm in the console before you plan around it.
+4. **The registration console.** Trial extensions and token expiry dates live there, not in any book. Chrome 162 targeting, Edge’s 25 May 2027 expiry and the trial API’s planned removal in Chrome 166 are exactly the kind of dates to confirm in the console.
 5. **Positions and reviews.** The labels on the Mozilla, WebKit and TAG issues are the signal, and the comments explain it. Mozilla’s label changed in December. WebKit’s did not.
 6. **The charter.** The proposed Agentic Web WG charter, its strategy issue and the public-new-work list will show whether WebMCP gets a Working Group home. Public comments on the proposed charter close on 15 January 2027.
 
@@ -303,7 +303,7 @@ Chapter 15’s `standards-watch.mjs`, in the demos repository, automates most of
 
 - The spec, its issues and its commit history are the primary sources. Chrome’s documentation shows what one implementation does, and the demos repository shows what Chromium 156 actually did.
 - Chrome’s WebMCP pages each carry a “Last updated” date. Re-read the ones that changed.
-- Chrome and Edge both run origin trials. chromestatus, the Edge trial page and your registration console carry their dates. December’s reported extension dates need that console check.
+- WebMCP is in origin trials in Google Chrome and Microsoft Edge, targeting Chrome 162. chromestatus, Microsoft Learn and your registration console carry the dates.
 - The standards picture lives in four GitHub threads (Mozilla, now positive, WebKit, still opposed, the TAG and the W3C charter work) plus the W3C’s own announcements.
 - Pin package versions. Table C.1 shows both what the demos pin and what was current on 2 November 2026.
 - Run a monthly check, or Chapter 15’s watcher, to know when the book has drifted.
@@ -312,4 +312,3 @@ Chapter 15’s `standards-watch.mjs`, in the demos repository, automates most of
 
 [^appc-1]: W3C, “Community and Business Groups: Frequently Asked Questions”, answer to “Does the Community Group Process replace the Recommendation Track?” (retrieved November 2026). <https://www.w3.org/community/about/faq/>
 [^appc-2]: Every URL in this appendix was fetched on 14 and 15 October 2026 for the first edition, and again on 2 November 2026 for this one, with a script. On 2 November every URL returned HTTP 200 with three exceptions. The npmjs.com package pages answered the script with a bot check (HTTP 403), so packages and versions were confirmed in the npm registry records instead, for example <https://registry.npmjs.org/usewebmcp/latest>. The book’s manuscript repository in Section C.9 is private and answers HTTP 404 to anyone without access. The demos repository is public. And webmcp.salnikov.no, the web edition’s new address, was not yet serving when this appendix was checked. One commit-pinned GitHub page (Appendix D’s `docs/proposal.md`) answered with GitHub’s rate limit and was confirmed through the GitHub API.
-[^appc-dec]: December 2026 entries checked on 23 December 2026: specification text through pull request #429 (22 December 2026), Chrome’s “WebMCP API updates” page (updated 14 December 2026) and “Imperative API” page (updated 26 November 2026), Mozilla’s move to positive on 16 December 2026, Opera AI and Neon Chat added to the implementation status on 10 December 2026, and the proposed Agentic Web Working Group charter to Advisory Committee review on 10 December 2026 with public comments through 15 January 2027. The reported origin-trial extension to Chrome 166 and the 25 May 2027 dates were not primary-verified in that check. <https://webmachinelearning.github.io/webmcp/> <https://developer.chrome.com/docs/ai/webmcp/updates> <https://lists.w3.org/Archives/Public/public-new-work/2026Dec/0004.html>

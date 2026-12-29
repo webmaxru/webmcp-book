@@ -1,5 +1,41 @@
 # Validation report — Tools, Not Clicks
 
+## Specified-API rewrite, v3.3.0 (30 December 2026)
+
+Book version 3.3.0, "Third edition" (ISBNs unchanged). One specification,
+taught specified-first: `window.toolManager.registerTool(tool)`,
+`naturalLanguageProperties`, enum annotation hints, `ToolSource` discovery,
+`tool.execute()` resolving to the JSON value. The trial API in Chrome and
+Edge is the transition, bridged by Listing 5.3's helper. WebMCP is in origin
+trials in Google Chrome and Microsoft Edge, targeting Chrome 162. Claims and
+sources: `editorial/fidelity-ledger-specified-api.md`, checked 30 December
+2026 (draft dated 24 December, repository text through PR #445 of
+29 December; Chrome Intent to Ship filed 23 December, approval pending when
+checked; Edge 159+ testing, trial expiry 25 May 2027; Opera announcement
+10 December 2026).
+
+**Run in the sandbox, 30 December 2026.** `tools/lint_manuscript.py` clean,
+0 findings. `python -m unittest discover -s tests`: 104 tests, OK.
+`tools/build.py all` exit 0: site, HTML zip, EPUB and PDF built at version
+3.3.0 (PDF 622 pages). JavaScript listings containing the transition helper
+or `ToolSource` (22 blocks) pass `node --check` as modules.
+
+**Not run / pending, stated plainly.** The demos repository was not executed
+in this pass, and listings changed here are not byte-identical to demo files
+until the demos workstream syncs and re-runs them. Dated Chromium 156
+observations in the chapters are trial-API history with their dates; no
+browser was run for v3.3.0 and no shipping claim is made for the specified
+API. Figure images were not redrawn; captions were updated and some figure
+artwork still carries trial-API labels (for example `document.modelContext`)
+as historical diagrams. EPUBCheck was not run locally.
+
+**Front-matter follow-up (tooling, separate PR).** This content PR changes
+only release keys in `tools/book.json` (version, edition, spec_date). The
+non-release `tested_with` and `copyright_lines` strings still say
+"re-checked December 2026 through spec PR #429" and need a small tooling PR
+before release approval, for example "WebMCP in origin trials in Chrome and
+Edge · targeting Chrome 162".
+
 ## December 2026 actualization (23 December 2026)
 
 Book version 3.2.0, "Third edition, December 2026". This section records the December readings behind the actualization from v3.1.1, and the verification runs of 23 December 2026 that followed them.

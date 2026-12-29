@@ -6,7 +6,7 @@
 
 ## Who presses the button?
 
-Chapter 12 was about people who want to misuse a WebMCP page. This chapter is about the person the page is supposed to serve. When an agent can search, compare, fill a cart and start a checkout, the interesting question stops being *can* it place the order. The question is *who decides that it should*. The explainer's answer is clear in spirit. Its first goal is to “enable human-in-the-loop workflows” in which users delegate tasks “while maintaining visibility, history, and control”, and it lists fully autonomous agents with no browser UI as a non-goal.[^ch13-2] The specification itself is much quieter. It has no consent API, no confirmation API and, as of its 27 October 2026 draft, an accessibility section with a heading and nothing under it.[^ch13-3] The December draft moved where tools register and where their annotations live. It added no consent mechanism.[^ch13-dec]
+Chapter 12 was about people who want to misuse a WebMCP page. This chapter is about the person the page is supposed to serve. When an agent can search, compare, fill a cart and start a checkout, the interesting question stops being *can* it place the order. The question is *who decides that it should*. The explainer's answer is clear in spirit. Its first goal is to “enable human-in-the-loop workflows” in which users delegate tasks “while maintaining visibility, history, and control”, and it lists fully autonomous agents with no browser UI as a non-goal.[^ch13-2] The specification itself is much quieter. It has no consent API, no confirmation API and, as of its 27 October 2026 draft, an accessibility section with a heading and nothing under it.[^ch13-3] The current draft moved where tools register and where their annotations live. It added no consent mechanism.[^ch13-dec]
 
 That gap is where this chapter lives. First it splits the responsibility for consent between the agent, the browser and the page. Then it builds Trailhead's checkout so that it never completes without a person, and looks at what a trusted click really proves. After that comes the long and still unfinished design of an *elicitation* API, then signed-in sessions and sensitive data, then the question of what a page can know about the agent. It finishes with accessibility, where WebKit's critique of WebMCP is at its sharpest.
 
@@ -111,10 +111,12 @@ export async function registerCheckoutTools({ cart, account, orders, signal }) {
 
   await mc.registerTool({
     name: 'get_cart',
+    naturalLanguageProperties: {
     title: 'View cart',
     description: 'List the items in the cart with prices in NOK and the order total.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true },
+    annotations: { effectHint: 'none' },
+    },
     async execute() {
       return {
         lines: cart.lines().map(({ sku, name, quantity, amount }) =>
@@ -128,13 +130,15 @@ export async function registerCheckoutTools({ cart, account, orders, signal }) {
 
   await mc.registerTool({
     name: 'checkout',
+    naturalLanguageProperties: {
     title: 'Place your order',
     description:
       'Start checkout for the current cart. Trailhead shows the order and the user ' +
       'places it on the page. Returns status "placed", or "cancelled_by_user" if the user ' +
       'backs out. Never charges without the user.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: { consequentialHint: true },
+    annotations: { effectHint: 'consequential' },
+    },
     async execute(_input, { signal: call }) {
       if (cart.lines().length === 0) {
         return { status: 'error', code: 'CART_EMPTY',
@@ -256,7 +260,7 @@ You can build all three modes by hand today, and that keeps your code ready for 
 
 The result actions of Listing 13.3, `accept`, `decline` and `cancel`, map directly onto outcomes Trailhead's checkout already has (`placed`, `cancelled_by_user`, and a call cancelled through its signal). If the platform settles on this design, translating between the two is one line of code.
 
-> **Still in flux: elicitation.** There is no elicitation API in the 27 October 2026 draft, and none in the specification text through 22 December 2026. `requestUserInteraction()` was removed with `ModelContextClient` on 11 June 2026 (pull request #205). Its proposed replacement `requestUserInput()` (pull request #204) and the wider discussion (issue #165) were still open on 2 November 2026, and Chrome's tool-security page still refers to the old method.[^ch13-12][^ch13-13][^ch13-14][^ch13-15][^ch13-dec]
+> **Still in flux: elicitation.** There is no elicitation API in the specified API. `requestUserInteraction()` was removed with `ModelContextClient` on 11 June 2026 (pull request #205). Its proposed replacement `requestUserInput()` (pull request #204) and the wider discussion (issue #165) were still open on 2 November 2026, and Chrome's tool-security page still refers to the old method.[^ch13-12][^ch13-13][^ch13-14][^ch13-15][^ch13-dec]
 
 ## Signed-in sessions and sensitive data
 
@@ -387,7 +391,7 @@ The banner is a `<p role="status" aria-live="polite">` in the page's HTML, so sc
 - The click is the tool's commit point: before it an abort cancels everything, after it the order completes. Chrome's guidance since 30 October also asks you to bind the approval to the exact plan, so that a cart changed after the sheet opened can't be ordered on an old yes.
 - A trusted click is not proof of a person. An agent that can automate the page produces trusted events, as issue #288 reports and as this chapter's own Playwright tests show. Page-side confirmation stops mistakes and tool-only agents. A human-only boundary would need the browser, and none is specified.
 - Elicitation is unresolved. `requestUserInteraction()` was removed with `ModelContextClient` in June 2026, and its proposed replacement, `requestUserInput()` with interactive, form and url modes, was still an open pull request on 2 November 2026 and is not in the December specification text. Build the equivalents by hand, and keep passwords, codes and card numbers out of tool parameters.
-- December 2026 changed the address, not the answer. `consequentialHint` now lives inside `naturalLanguageProperties`, and only tools carrying that dictionary are exposed to the browser agent. Consent for those tools, and for generic tools called by other documents, still has to be built by the page. Chapter 16 takes up the legal edge of the same question, including Article 8(2) of Directive 2011/83/EU and whether an agent’s click can be the consumer’s explicit acknowledgement of an obligation to pay.
+- The specified API changed the address, not the answer. `effectHint: 'consequential'` lives inside `naturalLanguageProperties`, and only tools carrying that dictionary are exposed to the browser agent. Consent for those tools, and for generic tools called by other documents, still has to be built by the page. Chapter 16 takes up the legal edge of the same question, including Article 8(2) of Directive 2011/83/EU and whether an agent’s click can be the consumer’s explicit acknowledgement of an obligation to pay.
 - Tools that act on an account should exist only while somebody is signed in, should be registered and removed as one set, should vanish on sign-out (ending any pending call), and should return summaries instead of secrets.
 - The page can't identify the calling agent, and a tool call doesn't grant user activation in Chromium 156. Authorise on the user's session and put activation-gated steps behind real buttons.
 - Accessibility is contested ground, now with the TAG's voice in it too. Keep agent features in parity with the UI, announce agent activity in a live region using localised tool titles, and make every confirmation keyboard- and screen-reader-friendly.
@@ -429,4 +433,4 @@ Chapter 14 takes on the question every chapter so far has raised: how do you *kn
 [^ch13-41]: Chrome for Developers, “Build your user's agentic workflows with WebMCP tools”, by André Cipriani Bandarra and Maxim Salnikov (published 26 August 2026, updated 30 October 2026), section “Enforce trust boundaries”, “Bind approval to the exact plan” (retrieved November 2026). <https://developer.chrome.com/docs/ai/webmcp/build-tools>
 [^ch13-42]: W3C, “Agentic Web Working Group Charter” (draft, in charter refinement, tentative deliverables on agent identity and agent delegation added in w3c/charter-drafts pull request #901), and w3c/strategy issue #576 (updated 30 October 2026). <https://w3c.github.io/charter-drafts/2026/agenticweb-wg.html>
 [^ch13-43]: W3C TAG design review #1238, “WebMCP”, early comment of 26 October 2026 (“current thinking”, explicitly not a resolution, the review is still open). <https://github.com/w3ctag/design-reviews/issues/1238#issuecomment-6410471845>
-[^ch13-dec]: December 2026 re-check, accessed 23 December 2026. Specification text through pull request #429 (22 December 2026): annotations, including `consequentialHint`, nested in `naturalLanguageProperties` on `window.toolManager.registerTool()` (pull request #416, 14 December), a tool without that dictionary not exposed to the browser agent, and no consent, confirmation or elicitation API in that text. <https://webmachinelearning.github.io/webmcp/> Proposed Agentic Web Working Group charter to Advisory Committee review on 10 December 2026, public comments through 15 January 2027. <https://lists.w3.org/Archives/Public/public-new-work/2026Dec/0004.html> Article 8(2) of Directive 2011/83/EU is covered in Chapter 16.
+[^ch13-dec]: WebMCP Draft Community Group Report dated 24 December 2026 and repository text through pull request #445 (29 December), checked 30 December 2026: `window.toolManager.registerTool(tool)`, `naturalLanguageProperties` (pull requests #416, #417), `ToolSource` discovery (pull request #435), `tool.execute()` resolving to a JSON value (pull requests #420, #426) <https://webmachinelearning.github.io/webmcp/>. Annotations, including `effectHint: 'consequential'`, live inside `naturalLanguageProperties`; a tool without that dictionary is not exposed to the browser agent; no consent, confirmation or elicitation API is in that text.

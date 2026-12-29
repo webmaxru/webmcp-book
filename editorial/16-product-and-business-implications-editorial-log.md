@@ -56,3 +56,7 @@ Text edits only. No code, build or test was run from the cloned repositories in 
 ## UCP transport update (23 December 2026)
 
 - Added convergence paragraph and note ch16-33: `webmcp` transport enum merged 17 December 2026 (UCP PR #1183, name only), binding draft PR #1073 open, mid-January 2027 stated plan, Francesco's Article 8(2) proposal recorded as proposal. Summary updated. Verified primary in Universal-Commerce-Protocol/ucp on 23 December 2026.
+
+## Specified-API rewrite (30 December 2026)
+
+Rewritten to teach the specified API first (`window.toolManager.registerTool(tool)`, `naturalLanguageProperties`, enum hints, `ToolSource`, `tool.execute()` JSON value), with the trial API in Chrome and Edge as the transition bridged by Listing 5.3's helper. One specification, breaking-renamed before shipping. Status checked 30 December 2026: origin trials in Chrome and Edge, targeting Chrome 162. Evidence: `editorial/fidelity-ledger-specified-api.md`. Dated Chromium 156 observations keep their dates; listings changed in this pass are pending demos-repository sync and retest (see VALIDATION.md).

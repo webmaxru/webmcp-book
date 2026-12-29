@@ -45,3 +45,7 @@ Text edits only. Nothing was run, built or tested from the cloned repositories i
 ## Verification hedge update (23 December 2026)
 
 Hedges updated after the 23 December 2026 verification runs. The byte-identity caveat is replaced with the checked result: 106 of 106 path-labelled listings identical, all 20 demo projects green on Chromium 156, both mocks named. No Chrome 159, Chrome 160 or `toolManager` build was run. Origin-trial and draft-stamp hedges unchanged. Shared evidence: `editorial/fidelity-ledger-dec-2026.md` and `VALIDATION.md`.
+
+## Specified-API rewrite (30 December 2026)
+
+Rewritten to teach the specified API first (`window.toolManager.registerTool(tool)`, `naturalLanguageProperties`, enum hints, `ToolSource`, `tool.execute()` JSON value), with the trial API in Chrome and Edge as the transition bridged by Listing 5.3's helper. One specification, breaking-renamed before shipping. Status checked 30 December 2026: origin trials in Chrome and Edge, targeting Chrome 162. Evidence: `editorial/fidelity-ledger-specified-api.md`. Dated Chromium 156 observations keep their dates; listings changed in this pass are pending demos-repository sync and retest (see VALIDATION.md).

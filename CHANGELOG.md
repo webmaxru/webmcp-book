@@ -6,6 +6,18 @@ Each version is a Git tag `vX.Y.Z`. Its GitHub Release carries the PDF, the EPUB
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-30
+
+One specification, taught specified-first. WebMCP was breaking-renamed before shipping, and this edition now reads the way the platform stands: the specified API first, the trial API in Chrome and Edge as the transition your code bridges today.
+
+### Changed
+
+- Every chapter and appendix now teaches the specified API first: `window.toolManager.registerTool(tool)` with one argument, agent-facing fields under `naturalLanguageProperties`, enum annotation hints (`effectHint`, `outputTrustHint`, `audienceHint`), discovery through `ToolSource`, and `tool.execute()` resolving to the JSON value. Generic tools, registered without `naturalLanguageProperties`, are callable by other documents and invisible to the browser agent.
+- One transition helper (Listing 5.3) carries specified tools into the trial API that Chrome and Edge run in origin trials today: flat fields on `document.modelContext`, boolean hints, `getTools()` and `executeTool()` resolving to a JSON string. WebMCP is in origin trials in Google Chrome and Microsoft Edge, targeting Chrome 162.
+- Browser status checked on 30 December 2026: Chrome's Intent to Ship the specified API targeting Chrome 162 (filed 23 December, approval pending when checked; Chrome 162 stable scheduled 2 February 2027), Edge testing in Edge 159 and later with its trial expiring 25 May 2027, Opera's built-in AI using WebMCP page tools on the trial API (announced 10 December 2026), Mozilla positive, WebKit opposed, and the Agentic Web Working Group charter in Advisory Committee review.
+- The declarative form API is presented as what it is: a Chrome-documented trial surface, absent from the specified API. Lifecycle events `toolactivated` and `toolcancel` are trial-surface events; the specified API observes calls by wrapping `execute`.
+- Edition line is now simply "Third edition". The third edition's ISBNs are unchanged.
+
 ## [3.2.2] - 2026-12-23
 
 ### Added

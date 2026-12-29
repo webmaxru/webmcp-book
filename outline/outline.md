@@ -8,13 +8,13 @@
 
 WebMCP is a draft proposal being incubated, not a shipped standard. Two Chromium browsers are running origin trials, and the other engines are split. The book’s structure assumes this will keep moving through 2027.
 
-| Area             | State as of 14 Oct 2026                                                                                                                                                                                                                                                                                |
+| Area             | State as of 30 Dec 2026 |
 |------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Specification    | Draft Community Group Report of the W3C Web Machine Learning Community Group, latest version dated 13 Oct 2026. Not a W3C Standard and not on the standards track. Editors from Microsoft and Google.                                                                                                  |
-| API shape        | Imperative only in the spec: document.modelContext.registerTool(), getTools(), executeTool(), and tool events. The declarative (HTML form) API was taken out of the spec on 8 Oct 2026 and now lives in a separate explainer.                                                                          |
-| Chrome           | Developer trial behind a flag from Chrome 146 (early preview, Feb 2026). Origin trial from Chrome 149 (announced at Google I/O 2026), originally through Chrome 156 and now extended to Chrome 162. Chrome Status lists the feature as “Proposed”, with the TAG, security and privacy reviews pending. |
-| Microsoft Edge   | Origin trial live in Edge 150, with trial expiry on 30 Mar 2027. Edge 149 DevTools ships WebMCP debugging.                                                                                                                                                                                             |
-| Firefox          | Mozilla’s standards position is “neutral” (Aug 2026). Talks continue about API changes that could move it.                                                                                                                                                                                             |
+| Specification | Draft Community Group Report dated 24 Dec 2026, repository text through PR #445 (29 Dec). Not a W3C Standard, not on the Standards Track. Editors from Microsoft and Google. |
+| API | Specified API: window.toolManager.registerTool(tool), naturalLanguageProperties, ToolSource discovery, tool.execute() resolving to a JSON value. Trial API in Chrome and Edge: document.modelContext. Declarative forms are a Chrome-documented trial surface, out of the spec since 8 Oct 2026. |
+| Chrome | Developer trial behind a flag from Chrome 146. Origin trial from Chrome 149. Intent to Ship the specified API targeting Chrome 162 filed 23 Dec, approval pending; trial API removal planned M166. |
+| Microsoft Edge | Origin trial; testing documented in Edge 159+ behind “WebMCP for testing” flag; trial expiry 25 May 2027. |
+| Firefox | Mozilla’s standards position moved to positive on 16 Dec 2026, tied to generic tool calling. |
 | Safari / WebKit  | WebKit’s standards position is “oppose” (Jun 2026), citing duplication of HTML and ARIA, security, privacy, consent and venue.                                                                                                                                                                         |
 | W3C TAG          | Early design review open since Jun 2026, labelled “Missing: multi-stakeholder support”. The editors asked the TAG on 9 Oct 2026 to wait for Mozilla’s refreshed position and for TPAC.                                                                                                                 |
 | Agents and tools | The explainer’s status page lists ChatGPT Desktop (supported), Brave Leo (experimental) and Meta Ray-Ban Display (coming). Also: Chrome’s inspector and example agent extensions, the MCP-B polyfill and bridges, and React (usewebmcp) and Angular integrations.                                      |
@@ -85,7 +85,7 @@ Where WebMCP came from: community experiments such as MCP-B, a joint Microsoft a
 
 ### Part II: The WebMCP API in Depth
 
-#### Chapter 5: Registering Tools with document.modelContext
+#### Chapter 5: Registering Tools with window.toolManager
 
 The core imperative API: registering a tool with a name, title, description, JSON Schema input and an async execute callback, and removing it again.
 
@@ -254,7 +254,7 @@ The open questions that will decide what WebMCP becomes, and how to build today 
 - A. API quick reference (IDL, attributes, events, errors)
 - B. Glossary (agent, browser agent, actuation, tool, annotation, origin trial)
 - C. Resource directory and how to track changes
-- D. Migration notes: navigator.modelContext and provideContext() to document.modelContext
+- D. Migration notes: navigator.modelContext and provideContext() to the trial API to the specified API
 
 ## Hands-on projects that run through the book
 
@@ -262,7 +262,7 @@ The open questions that will decide what WebMCP becomes, and how to build today 
 |-----------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------|
 | Fjord Table           | A small restaurant-booking site. It starts as plain HTML forms made agent-callable with the declarative attributes, then moves to imperative tools when the form flow outgrows them. Used for the first-app walkthrough and the declarative chapter. | Ch 5, 8, 9            |
 | Trailhead             | An outdoor-gear store in React with search_products, compare, add_to_cart and a checkout marked consequential. It shows annotations, framework lifecycles, consent UX, evals and the business chapter, alongside a companion backend MCP server.     | Ch 3, 5, 6, 10–14, 16 |
-| Helpdesk Widget       | A support widget from a third-party origin embedded in a SaaS dashboard. It exercises Permissions Policy, exposedTo and fromOrigins, an in-page agent built on getTools() and executeTool(), and cross-origin threat modelling.                      | Ch 7, 11, 12, 14      |
+| Helpdesk Widget       | A support widget from a third-party origin embedded in a SaaS dashboard. It exercises Permissions Policy, exposedToOrigins and fromOrigins, an in-page agent built on ToolSource and tool.execute(), and cross-origin threat modelling.                      | Ch 7, 11, 12, 14      |
 | Test Agent (optional) | A minimal agent harness, either an extension or an in-page agent using an on-device model through Chrome’s Prompt API, used to call the tools and run evals without depending on any one assistant.                                                  | Ch 9, 14              |
 
 ## Key official resources
@@ -291,10 +291,10 @@ The open questions that will decide what WebMCP becomes, and how to build today 
 
 - The entry point moved. The API moved from navigator.modelContext to document.modelContext (May 2026), and provideContext() and clearContext() were removed (Mar 2026). Many 2025–26 tutorials and some community notes still show the old shape.
 - Declarative API status. It was removed from the spec on 8 Oct 2026 but is still documented and shipped in Chrome’s trial. Attribute names, events and CSS pseudo-classes could change or disappear.
-- Origin-trial churn. Chrome changes the API between milestones: JSON-string inputs deprecated in 155, window-level tool events dropped in 156, the debugging hint added in 156. The trial now runs to Chrome 162, and there is no shipping decision yet.
+- Origin-trial churn. WebMCP is in origin trials in Chrome and Edge, targeting Chrome 162. The specification was breaking-renamed before shipping; the transition helper is the defence.
 - Consent and elicitation are unresolved. Chrome’s security page refers to requestUserInteraction(), but the current spec has no such method. Issues #165 and #204 are still open.
 - Pending features. outputSchema (#254, #9), multimodal I/O, streaming, cross-document responses (#135), service workers, skills (#161), tool collections (#255) and a native-agent exposure keyword. Any of these could change chapters 5–8.
-- Cross-browser future. WebKit is opposed, Mozilla is neutral but negotiating, and the TAG review is still open. A proposed repositioning as a generic cross-environment call API (#236) could reshape the API.
+- Cross-browser future. WebKit is opposed, Mozilla is positive, and the TAG review is still open. Generic tool calling landed in its first form; workers and cross-tab discovery remain open.
 - Guidance numbers. Chrome’s character budgets and best practices are explicitly provisional, and the spec may set hard limits.
 - Agent support list. Which assistants consume WebMCP is moving fast. ChatGPT Desktop, Brave Leo and Meta glasses are listed by the explainer, not by the vendors’ own docs. Whether Chrome’s built-in Gemini will call WebMCP tools is not stated in the sources.
 - MCP itself versions often. Its latest spec is 2026-07-28. Keep MCP comparisons at the level of concepts.

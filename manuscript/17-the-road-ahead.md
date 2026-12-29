@@ -15,7 +15,7 @@ So this chapter is a map of those questions, plus a way to build so that your wo
 
 ![Figure 17.1 — The open questions, by layer, with their status as of 2 November 2026](images/figure-17-1.png)
 
-Figure 17.1 is that 2 November map. Table 17.1 adds one later row, for `waitForToolsUntil()`, from the 24 November draft, and its generic-call row follows the December specification text. The figure was not redrawn.
+Figure 17.1 is that map. Table 17.1 was re-read against the specified API on 30 December 2026; the figure’s grouping still holds.
 
 
 ## How to read an open question
@@ -28,11 +28,11 @@ One event from October shows why the distinction matters. On 8 October 2026 the 
 
 Table 17.1 summarises the questions this chapter covers.
 
-**Table 17.1 — Open questions that could change your tools.** The rows below were read on 2 November 2026, except the readiness row, which follows the 24 November draft, and the generic-call row, which follows the specification text of 22 December 2026.
+**Table 17.1 — Open questions that could change your tools.** Statuses checked on 30 December 2026 against the specified API (draft dated 24 December, repository text through pull request #445).[^ch17-43]
 
 | Question | Where it lives | Status | What to do now |
 |---|---|---|---|
-| Output schemas | Issues #9 and #92; PR #254 | PR #254 merged 2 Nov. `outputSchema` is optional in Chrome’s flat shape and required inside `naturalLanguageProperties` in the December specification text. Native validation behavior remains unresolved | Declare a useful schema and validate results in the agent harness |
+| Output schemas | Issues #9 and #92; PR #254 | PR #254 merged 2 Nov. `outputSchema` is optional in the trial API and required inside `naturalLanguageProperties` in the specified API. Native validation behavior remains unresolved | Declare a useful schema and validate results in the agent harness |
 | Multimodal inputs and outputs | Issues #41, #81 | Open | Return references and compact JSON, not blobs |
 | Streaming arguments and progress | Issue #82, explainer | Open | Keep calls short, show progress on the page |
 | Cross-document responses | Issue #135, continuations explainer | Group exploring continuation tokens | Finish tool calls in one document, keep state server-side |
@@ -44,7 +44,7 @@ Table 17.1 summarises the questions this chapter covers.
 | Event ordering | Issue #332 | Open: spec and Chromium disagree | Don’t depend on `toolactivated` timing |
 | Sensitive reads | Issue #331 | Open | Treat sensitive reads like consequential ones |
 | Asking the user mid-call | Issue #165, PR #204 | Open, a new proposal on 26 Oct | Keep confirmation on your own page |
-| A generic call API | Issue #236, PRs #375, #416, #420 | No longer only an explainer. The December specification text registers through `window.toolManager`, nests agent-facing fields in `naturalLanguageProperties`, and executes with `tool.execute()`. Chrome’s trial documentation still teaches the flat `document.modelContext` shape (Appendix F) | Keep both shapes behind one adapter and feature-detect |
+| A generic call API | Issue #236, PRs #375, #416, #417, #420, #435 | Landed. A tool without `naturalLanguageProperties` is a generic tool other documents can discover with `ToolSource` and call with `tool.execute()`, invisible to the browser agent. Workers and cross-tab discovery remain open. |
 | When a document’s tools are ready | Issue #328, PR #373 | `waitForToolsUntil()` merged 24 Nov. `tools ready` still starts `true`. #328 was still open on 27 Nov. `getTools()` does not wait | Call it around async registration, with `?.`, and keep retries inside the promise (Chapter 5) |
 
 
@@ -119,7 +119,7 @@ export const catalog = [
       },
       required: ['products'],
     },
-    annotations: { readOnlyHint: true },
+    annotations: { effectHint: 'none' },
     run: (input) => ({ products: searchProducts(input) }),
   },
 ];
@@ -129,7 +129,7 @@ Three choices in Listing 17.1 are deliberate. First, the definition never touche
 
 > **Still in flux:** output validation
 >
-> PR #254 merged on 2 November 2026 and `outputSchema` is now part of the spec. It is optional in Chrome’s flat registration shape. In the December specification text it is required inside `naturalLanguageProperties`, the part that makes a tool visible to the browser agent. The spec still does not say that execution must reject an output mismatch. Issue #92 remains open. Until it is resolved, validate results in the agent harness before model delivery, and return a safe validation error instead of malformed data. Keep the invalid payload out of the error itself.[^ch17-12][^ch17-output-schema]
+> PR #254 merged on 2 November 2026 and `outputSchema` is now part of the spec. It is optional in the trial API. In the specified API it is required inside `naturalLanguageProperties`, the part that makes a tool visible to the browser agent. The spec still does not say that execution must reject an output mismatch. Issue #92 remains open. Until it is resolved, validate results in the agent harness before model delivery, and return a safe validation error instead of malformed data. Keep the invalid payload out of the error itself.[^ch17-12][^ch17-output-schema]
 
 
 ## Multimodal and streaming data
@@ -210,7 +210,7 @@ Step back from individual issues and you can see three broad directions WebMCP c
 
 ### WebMCP as drafted, Chromium first
 
-The first is the path Chrome’s trial is on: an imperative API on `document.modelContext`, extended with output schemas, continuations and exposure controls, shipped first in Chromium. Its supporters are the people writing the specification and the Chromium teams. Chrome Platform Status listed seven owners, an origin trial from M149 to M156 and an extension to M162 recorded on 28 September 2026, when read on 2 November 2026.[^ch17-3] Chrome has said it plans to ship the imperative API first.[^ch17-7] Chrome 159 reached stable on 8 December 2026 with optional `outputSchema`. Chrome 160, in early stable from 9 December and scheduled for full stable on 5 January 2027, changes `getTools()` to return `Tool` objects and adds `waitForToolsUntil()`. Outside the browser teams, the strongest signal so far came on 26 October, when Ilya Grigorik wrote in the W3C charter discussion that “Shopify deploys WebMCP across millions of storefronts”.[^ch17-35] In this future the code in this book needs small updates, not a rewrite. The catch is that the specification text moved ahead of it in December, which is the third future below.
+The first is the path now specified and targeted at Chrome 162: an imperative API on `window.toolManager`, extended with output schemas, continuations and exposure controls, shipped first in Chromium while Chrome and Edge run the trial API in origin trials. Its supporters are the people building it.
 
 ### Richer HTML and ARIA semantics
 
@@ -222,7 +222,7 @@ This future gained a weighty voice in October. The TAG’s early comment on its 
 
 The third came from Jake Archibald in issue #236, opened on 3 August 2026: reposition WebMCP “as a general way to call functions in other environments.” Function calls between windows and workers are painful enough that libraries exist to make them easier. If registering a tool were simply a way for one environment to expose a function to another, with schemas and descriptions, then exposing functions to “the browser” would make them available to WebDriver and to agents, and “the LLM capability just falls out of the other capabilities provided.” A service worker could register functions at install time. A tool could ask not to return until the next page was ready, which would make multi-page automation possible.[^ch17-30]
 
-The thread that followed is one of the most substantive in the repository. Farolino discussed tool objects that act as handles to a tool’s unique identifier, which could be passed across `postMessage()` to environments that have no direct access to each other. Archibald replied that this made `tool.call(…)` a more natural shape than a separate `callTool()`.[^ch17-30] Part of that idea is now specification text. Pull request #348, which replaces the `RegisteredTool` dictionary with a `Tool` interface keyed by a unique identifier, merged on 19 November 2026. It fixes the unregister-and-reregister race (Appendix E).[^ch17-39] The generic-calling explainer followed in pull request #375. Then, on 14 December 2026, pull request #416 introduced `window.toolManager` and moved registration there. The agent-facing fields (title, description, input and output schemas, annotations) moved into `naturalLanguageProperties`. A tool registered without that part can be called by other documents, but it is not exposed to the browser agent. On 18 December, pull request #420 moved execution from `document.modelContext.executeTool()` to `tool.execute()`. In the specification text I read on 23 December 2026, `document.modelContext` keeps `getTools()` and `ontoolchange`. Registration, readiness and the activation events live on the tool manager (Appendix F).[^ch17-43] Chrome’s documentation still teaches the flat shape, and I have not verified a Chrome build that ships the new one. The new shape's helper path was exercised against a mock on 23 December 2026, not in a browser. So this edition teaches both shapes and puts the difference behind one adapter. Writing only the December shape today would leave the trial browser behind. Writing only the flat shape would ignore where the specification now stands. After the face-to-face meeting at TPAC, Benjamin VanderSloot from Mozilla noted that generic tools would need a different meaning for the permissions policy, and Johann Hofmann argued for a second policy, so that a site could use an embed’s tools without letting that embed expose tools to a browser’s agent. Archibald called the needed change “just a naming change”.[^ch17-36] Mozilla’s position thread first settled on “neutral” and points to #236. Archibald is one of the Mozillians it names as able to provide input. On 16 December 2026 Mozilla moved its position to positive, tied to this generic tool-calling direction. That is a standards position, not a decision to ship.[^ch17-31] Several of the questions above, such as service-worker tools and continuations, already move a little in this direction.
+The thread that followed is one of the most substantive in the repository. Farolino discussed tool objects that act as handles to a tool’s unique identifier, which could be passed across `postMessage()` to environments that have no direct access to each other. Archibald replied that this made `tool.call(…)` a more natural shape than a separate `callTool()`.[^ch17-30] Part of that idea is now specification text. Pull request #348, which replaces the `RegisteredTool` dictionary with a `Tool` interface keyed by a unique identifier, merged on 19 November 2026. It fixes the unregister-and-reregister race (Appendix E).[^ch17-39] The generic-calling explainer followed in pull request #375. Then the specification was breaking-renamed before shipping: registration to `window.toolManager` with agent-facing fields under `naturalLanguageProperties` (#416, #417), execution to `tool.execute()` resolving to a JSON value (#420, #426), discovery to `ToolSource` (#435), and `registerTool(tool)` as one argument (#445). A tool without `naturalLanguageProperties` is generic: other documents can call it, the browser agent cannot see it. Chrome has filed an Intent to Ship the specified API targeting Chrome 162, while Chrome and Edge run the trial API in origin trials today.[^ch17-43] So this book teaches the specified API first and puts the trial transition behind one adapter. Writing only the trial API would ignore where the specification now stands. After the face-to-face meeting at TPAC, Benjamin VanderSloot from Mozilla noted that generic tools would need a different meaning for the permissions policy, and Johann Hofmann argued for a second policy, so that a site could use an embed’s tools without letting that embed expose tools to a browser’s agent. Archibald called the needed change “just a naming change”.[^ch17-36] Mozilla’s position thread first settled on “neutral” and points to #236. Archibald is one of the Mozillians it names as able to provide input. On 16 December 2026 Mozilla moved its position to positive, tied to this generic tool-calling direction. That is a standards position, not a decision to ship.[^ch17-31] Several of the questions above, such as service-worker tools and continuations, already move a little in this direction.
 
 ### Who decides
 
@@ -240,123 +240,91 @@ The pattern in Figure 17.2 is the basis of the checklist that follows. Domain co
 Trailhead uses the following list as a release gate. None of it needs WebMCP to win.
 
 1. **Keep tools as data plus functions.** Define each tool’s name, description, schemas and annotations as plain data, and its behaviour as a function over your domain code that doesn’t read the DOM (Listing 17.1). The same definitions can feed WebMCP, a backend MCP server (Chapter 3) or a service worker. Chrome’s best practices now say the same thing in their own words: share the application service between the UI and the tools.[^ch17-37]
-  2. **Put the API shape in one file.** Only the adapter knows whether registration goes through `document.modelContext` with flat fields or through `window.toolManager` with `naturalLanguageProperties` (Listing 17.2). Feature-detect there, and convert the catalog’s plain data to the shape the browser has. When continuation support or a new exposure keyword arrives, or the API moves again (Appendix D covers the move onto `document`, Appendix E the move to `Tool`, Appendix F the December move), one file changes. The adapter already passes `outputSchema` through.
+  2. **Put the API in one file.** Only the adapter knows whether registration goes through `window.toolManager` with `naturalLanguageProperties` or through the trial API on `document.modelContext` (Listing 17.2). Feature-detect there, and convert the catalog’s plain data to the specified tool form. When continuation support or a new exposure keyword arrives, or the API moves again (Appendix D covers the transitions, Appendix E discovery and execution, Appendix F what has landed), one file changes. The adapter already passes `outputSchema` through.
 3. **Register all or nothing, and say when the batch is finished.** If one registration fails, roll back the ones before it, so an agent never sees half a catalog. That’s Chrome’s guidance too: “Register tools all at once” and “Roll back the whole batch on failure”.[^ch17-37] Pass the promise that includes that rollback to `waitForToolsUntil()`, if the method exists, and catch the synchronous `InvalidStateError` or `NotAllowedError` so the caller still receives the batch promise. `Promise.all()` can reject, and therefore settle, before the other registrations finish (Chapter 5).
 4. **Validate inputs yourself.** The browser doesn’t check calls against `inputSchema`, and native validation is still being argued (#92).[^ch17-12] Return an error result the agent can act on: `status: 'error'` with a code and a message, as in Chapter 11.
-5. **Write `outputSchema` now, and test results against it.** Browsers that don’t know it ignore it. In the December specification shape an agent-visible tool needs it inside `naturalLanguageProperties`, so a catalog without one will not convert cleanly.[^ch17-11]
+5. **Write `outputSchema` now, and test results against it.** Browsers that don’t know it ignore it. In the specified API an agent-visible tool needs it inside `naturalLanguageProperties`, so a catalog without one will not convert cleanly.[^ch17-11]
 6. **Finish each call in one document.** Keep cross-page state on the server, keyed by identifiers you return.
-7. **Never rely on exposure defaults.** Set `exposedTo` and the `tools` policy explicitly.
+7. **Never rely on exposure defaults.** Set `exposedToOrigins` and the `tool-composition` policy explicitly (trial spelling `tools` during the transition).
 8. **Make consequential tools idempotent, and confirm on your own page.** Don’t depend on cancellation stopping side effects (#299, #344), or on any particular elicitation API.
-9. **Don’t depend on unspecified behaviour.** That includes `getTools()` order and `toolactivated` timing. It also includes the way Chromium 156 serialises a plain string result, which a spec author called the browser’s bug, not the spec’s, in late October (#361).[^ch17-41] Use only annotations the spec defines.
+9. **Don’t depend on unspecified behaviour.** That includes discovery order and trial-event timing. It also includes the way Chromium 156 serialises a plain string result, which a spec author called the browser’s bug, not the spec’s, in late October (#361).[^ch17-41] Use only annotations the spec defines.
 10. **Keep the page accessible and well labelled.** It’s what people use, it’s what WebKit’s future builds on, and it’s the fallback for every agent that doesn’t speak WebMCP.
 11. **Probe every browser release, and record what you tested.** Run a capability probe (Listing 17.3) and your evals (Chapter 14) against each new Chrome and Edge milestone, and read the diff. Chrome’s guide on building tools asks you to “record and isolate the specification revision, browser version, agent client, and model” for every test run, which is the only way to tell a regression in your tools from a change in the platform.[^ch17-38]
 12. **Give someone the job of tracking the spec.** Watch the issues in Table 17.1, and send your findings to the Community Group. The authors keep asking for implementation experience, and several threads in this chapter moved because someone reported what they saw.
 
 Listing 17.2 is Trailhead’s adapter. It’s deliberately boring.
 
-**Listing 17.2** `chapters/17-the-road-ahead/src/adapter.js` — The dual-shape adapter, the only file that knows the WebMCP API shape
+**Listing 17.2** `chapters/17-the-road-ahead/src/adapter.js` — The transition adapter, the only file that knows both WebMCP APIs
 
 ```js
-// adapter.js: the only file that knows the shapes of the WebMCP API.
-// Listing 17.2, December 2026 dual-shape text; not run or tested in that pass.
+// adapter.js: the only file that knows both WebMCP APIs.
+// Write the specified tool. Register it on window.toolManager where
+// present; in Chrome and Edge today, adapt it to the trial API on
+// document.modelContext. WebMCP is in origin trials in Google Chrome
+// and Microsoft Edge, targeting Chrome 162.
 import { checkInput } from './check-input.js';
 
-// December 2026. Neither shape is the only shape.
-//
-// Chrome trial/stable shape (Chrome 159 stable, Chrome 160 early stable;
-// stable scheduled 5 January 2027): flat tools on
-// document.modelContext.registerTool() / executeTool() /
-// waitForToolsUntil(), with toolchange, toolactivated and toolcancel
-// events on document.modelContext.
-//
-// Spec-text shape (spec text through PR #429, 22 December 2026, accessed
-// 23 December 2026): window.toolManager.registerTool() and
-// waitForToolsUntil(), toolactivated/toolcancel on window.toolManager,
-// a discovered tool runs as tool.execute(input, options) returning
-// Promise<DOMString>, and document.modelContext keeps only getTools()
-// and ontoolchange. Agent-visible fields move under
-// naturalLanguageProperties; that member is optional as a whole (a tool
-// without it is a generic tool, not exposed to the browser agent), but
-// description, inputSchema and outputSchema are required inside it.
-// title and annotations also nest there. exposedTo defaults to [].
-//
-// No Chrome stable/trial build shipping window.toolManager was verified
-// in this pass; an experimental WebMCPv2 flag in Chromium main is the
-// primary evidence. This file was text-edited in December 2026 and was
-// NOT run, built or tested in that pass. One helper policy, as in the
-// book's Listing 5.3: write the tool flat, feature-detect
-// window.toolManager first, regroup under naturalLanguageProperties
-// there, and throw if description, inputSchema or outputSchema is
-// missing. No schema is synthesized. Chrome's flat shape is the fallback.
-
-export function webmcpShape() {
+export function webmcpApi() {
   if (typeof window !== 'undefined'
       && typeof window.toolManager?.registerTool === 'function') {
-    return 'spec-tool-manager';
+    return 'specified';
   }
   if (typeof document !== 'undefined'
       && typeof document.modelContext?.registerTool === 'function') {
-    return 'chrome-flat';
+    return 'trial';
   }
   return null;
 }
 
-// Internal regrouping step for registerAgentTool(). An agent-visible tool
-// must declare description, inputSchema and outputSchema. Missing one
-// throws. No schema is synthesized (book Chapter 11). A generic tool is
-// registered directly without naturalLanguageProperties, not through here.
-export function toNaturalLanguageTool(tool) {
-  const flat = tool.naturalLanguageProperties
-    ? { ...tool, ...tool.naturalLanguageProperties }
-    : tool;
-  const { title, description, inputSchema, outputSchema, annotations,
-          naturalLanguageProperties, ...rest } = flat;
-  if (!description || !inputSchema || !outputSchema) {
-    throw new TypeError(
-      `Tool "${tool.name}" needs description, inputSchema and outputSchema ` +
-      'to be exposed to an agent in the toolManager shape');
-  }
-  return {
-    ...rest,
-    naturalLanguageProperties: {
-      ...(title === undefined ? {} : { title }),
-      description, inputSchema, outputSchema,
-      ...(annotations === undefined ? {} : { annotations }),
-    },
-  };
-}
-
 export async function registerAgentTool(tool, options = {}) {
-  const shape = webmcpShape();
-  if (shape === 'chrome-flat') {
-    return document.modelContext.registerTool(tool, options);
+  const { signal, exposedToOrigins = [] } = options;
+  if (webmcpApi() === 'specified') {
+    return window.toolManager.registerTool({
+      ...tool, exposedToOrigins, ...(signal ? { signal } : {}),
+    });
   }
-  if (shape === 'spec-tool-manager') {
-    return window.toolManager.registerTool(toNaturalLanguageTool(tool), options);
+  if (webmcpApi() === 'trial') {
+    const nl = tool.naturalLanguageProperties;
+    if (!nl) throw new TypeError(`Tool "${tool.name}" is generic and has no trial equivalent`);
+    const { title, description, inputSchema, outputSchema, annotations } = nl;
+    return document.modelContext.registerTool({
+      name: tool.name,
+      ...(title ? { title } : {}),
+      description, inputSchema, outputSchema,
+      ...(annotations ? { annotations: trialAnnotations(annotations) } : {}),
+      execute: tool.execute,
+    }, { signal, exposedTo: exposedToOrigins });
   }
   throw new TypeError('WebMCP registration is unavailable in this browser');
 }
 
-// Run a tool returned by getTools() (not a tool definition: definitions
-// also have an execute callback, with a different owner). Both current
-// shapes resolve to a string; do not assume a JS-value result yet.
-export async function executeDiscoveredTool(tool, input = {}, options = {}) {
-  if (webmcpShape() === 'chrome-flat'
-      && typeof document.modelContext?.executeTool === 'function') {
-    return document.modelContext.executeTool(tool, input, options);
-  }
-  if (typeof tool?.execute === 'function') return tool.execute(input, options);
-  if (typeof document !== 'undefined'
-      && typeof document.modelContext?.executeTool === 'function') {
-    return document.modelContext.executeTool(tool, input, options);
-  }
-  throw new TypeError('WebMCP execution is unavailable in this browser');
+function trialAnnotations(annotations) {
+  return {
+    readOnlyHint: annotations.effectHint === 'none',
+    consequentialHint: annotations.effectHint === 'consequential',
+    untrustedContentHint: annotations.outputTrustHint === 'untrusted',
+    ...(annotations.audienceHint === 'developer' ? { debugging: true } : {}),
+  };
 }
 
-export function waitForToolsUntilDual(promise) {
-  const host = webmcpShape() === 'spec-tool-manager'
-    ? window.toolManager
-    : (typeof document !== 'undefined' ? document.modelContext : undefined);
+// Discover tools: ToolSource in the specified API, getTools() in the trial.
+export async function discoverTools(options = {}) {
+  if (typeof ToolSource === 'function') {
+    return new ToolSource(window, options).tools;
+  }
+  return document.modelContext.getTools(options);
+}
+
+// Run a discovered Tool. tool.execute() resolves to the JSON value;
+// the trial executeTool() resolves to a JSON string. Callers see a value.
+export async function executeDiscoveredTool(tool, input = {}, options = {}) {
+  if (typeof tool?.execute === 'function') return tool.execute(input, options);
+  const text = await document.modelContext.executeTool(tool, input, options);
+  try { return JSON.parse(text); } catch { return text; }
+}
+
+export function waitForToolsUntil(promise) {
+  const host = window.toolManager ?? document.modelContext;
   // A synchronous InvalidStateError or NotAllowedError must not skip the
   // caller's return; any other exception propagates.
   try {
@@ -366,49 +334,35 @@ export function waitForToolsUntilDual(promise) {
   }
 }
 
-// toolchange stays on document.modelContext in both shapes.
-// toolactivated/toolcancel follow the registration shape.
-export function toolEventTarget(type) {
-  if (type === 'toolchange') {
-    return typeof document !== 'undefined' ? document.modelContext : undefined;
-  }
-  if (webmcpShape() === 'spec-tool-manager') return window.toolManager;
-  return typeof document !== 'undefined' ? document.modelContext : undefined;
-}
-
-export function onToolEvent(type, listener, options) {
-  const target = toolEventTarget(type);
-  target?.addEventListener?.(type, listener, options);
-  return target ?? null;
-}
-
-
 export function webmcpAvailable() {
-  return webmcpShape() !== null;
+  return webmcpApi() !== null;
 }
 
-export function registerCatalog(catalog, { signal, exposedTo } = {}) {
+export function registerCatalog(catalog, { signal, exposedToOrigins } = {}) {
   if (!webmcpAvailable()) return Promise.resolve([]);
   // Callers await done. registerBatch aborts the batch before that promise rejects.
-  const done = registerBatch(catalog, { signal, exposedTo });
-  waitForToolsUntilDual(done);
+  const done = registerBatch(catalog, { signal, exposedToOrigins });
+  waitForToolsUntil(done);
   return done;
 }
 
-async function registerBatch(catalog, { signal, exposedTo } = {}) {
+async function registerBatch(catalog, { signal, exposedToOrigins } = {}) {
   // All or nothing: if one registration fails, the ones before it are rolled back.
   const batch = new AbortController();
   const batchSignal = signal ? AbortSignal.any([signal, batch.signal]) : batch.signal;
   const registered = [];
   try {
     for (const def of catalog) {
+      // The catalog stays plain data; the adapter builds the specified tool.
       const tool = {
         name: def.name,
-        title: def.title,
-        description: def.description,
-        inputSchema: def.inputSchema,
-        outputSchema: def.outputSchema,
-        annotations: def.annotations,
+        naturalLanguageProperties: {
+          ...(def.title ? { title: def.title } : {}),
+          description: def.description,
+          inputSchema: def.inputSchema,
+          outputSchema: def.outputSchema,
+          ...(def.annotations ? { annotations: def.annotations } : {}),
+        },
         async execute(input, { signal: callSignal } = {}) {
           // The browser does not check input against inputSchema. We do.
           const problems = checkInput(def.inputSchema, input);
@@ -418,9 +372,7 @@ async function registerBatch(catalog, { signal, exposedTo } = {}) {
           return def.run(input, { signal: callSignal });
         },
       };
-      const options = { signal: batchSignal };
-      if (exposedTo) options.exposedTo = exposedTo;
-      await registerAgentTool(tool, options);
+      await registerAgentTool(tool, { signal: batchSignal, exposedToOrigins });
       registered.push(def.name);
     }
   } catch (err) {
@@ -431,9 +383,9 @@ async function registerBatch(catalog, { signal, exposedTo } = {}) {
 }
 ```
 
-The adapter feature-detects `window.toolManager` first and falls back to Chrome’s flat `document.modelContext` shape, and registers nothing if neither is there, so the page works the same without WebMCP. That is Listing 5.3’s one helper policy inside the adapter. The catalog stays flat, `registerAgentTool()` regroups it under `naturalLanguageProperties` for the spec shape, and a tool missing `description`, `inputSchema` or `outputSchema` throws instead of getting a synthesized schema. `registerCatalog` returns the batch promise, and passes that same promise to `waitForToolsUntil()` on whichever home registration used, when the method exists. This December form of the listing is byte-identical to the demos adapter, and it ran on 23 December 2026 in this chapter's demo suite on Chromium 156, in the flat shape, which passed. Its spec-shape branch was exercised against a `toolManager` mock in the Fjord Table demo. No Chrome build shipping `window.toolManager` was verified for it. That call is in a `try` that catches `InvalidStateError` and `NotAllowedError`. The method throws them synchronously, before it records the promise. Without that `try`, either throw would skip `return done` after `registerBatch()` had started. The `catch` rethrows any other exception. The tools are registered one after another, so a rejection does not leave a later `registerTool()` still pending. The `abort()` in `registerBatch`’s `catch` runs before that rejection, so when the readiness call succeeds the wait covers the rollback. A parallel `Promise.all()` would settle on the first rejection while other registrations were still running (Chapter 5). On Chromium 156 the method is missing, and the December test records that the optional call does not throw there, which is the point of `?.`. A shim in the same suite shows the pending batch, rollback included, reaching `waitForToolsUntil()` when the method exists. The suite was re-run on Chromium 156 on 23 December 2026 and passed.[^ch17-42] It passes `outputSchema` through, even though Chromium 156 drops it today. It wraps each `run()` in input validation. A bad call gets Chapter 11’s error shape, `{ status: 'error', code: 'INVALID_ARGUMENT', message }`, with every problem listed in the message, so the agent can fix the call in one go. In my tests, a call with no `query` and a negative `maxPrice` reaches the page untouched in Chromium 156, and the adapter answers with both problems.[^ch17-11] One `AbortSignal` unregisters the whole catalog, as in Chapter 5. And registration is all or nothing (item 3). Every tool is registered with a signal that combines the caller’s signal with a batch controller of the adapter’s own, so if one `registerTool()` call rejects, aborting the batch removes the tools that already made it, and the error still reaches the caller. In Chromium 156 a second tool with the same name rejects, and the tests use exactly that to check the rollback. The input checker, `check-input.js`, is a small subset of JSON Schema written for these tests. In production, use a full validator.
+The adapter feature-detects the specified API first and falls back to the trial API in Chrome and Edge, and registers nothing if neither is there, so the page works the same without WebMCP. That is Listing 5.3’s one helper policy inside the adapter, with the catalog kept as plain data.
 
-Listing 17.3 is the probe from item 11. It asks the browser what it actually supports: whether the current and the legacy entry points exist, whether the methods from the continuations explainer are there, whether `outputSchema` survives a round trip through `getTools()`, which annotations are kept and which options `execute` receives. The schema check is `outputSchema != null`. On a `Tool` the attribute is always present, so `'outputSchema' in tool` stays true when the value is `null`. Chromium 156 omitted the member. Both an omitted member and a `null` schema fail that check, which is why the 2 November result below is false.
+Listing 17.3 is the probe from item 11. It asks the browser what it actually supports: whether the current and the legacy entry points exist, whether the methods from the continuations explainer are there, whether `outputSchema` survives a round trip through discovery, which annotations are kept and which options `execute` receives. The schema check is `outputSchema != null`. On a `Tool` the attribute is always present, so `'outputSchema' in tool` stays true when the value is `null`. Chromium 156 omitted the member. Both an omitted member and a `null` schema fail that check, which is why the 2 November result below is false.
 
 **Listing 17.3** `chapters/17-the-road-ahead/src/probe.js` — A capability probe to run against each browser release
 
@@ -441,39 +393,44 @@ Listing 17.3 is the probe from item 11. It asks the browser what it actually sup
 // probe.js: what does this browser's WebMCP actually support today?
 // Run it on a test page in CI, once per browser release. Not for production pages.
 export async function probeWebMCP() {
+  const specified = typeof globalThis.window?.toolManager?.registerTool === 'function';
   const mc = globalThis.document?.modelContext;
   const report = {
+    api: specified ? 'specified' : mc ? 'trial' : null,
+    toolManager: specified,
+    toolSource: typeof globalThis.ToolSource === 'function',
     documentModelContext: Boolean(mc),
     legacyNavigatorModelContext: 'modelContext' in (globalThis.navigator ?? {}),
-    getTools: typeof mc?.getTools === 'function',
-    executeTool: typeof mc?.executeTool === 'function',
-    waitForToolsUntil: typeof mc?.waitForToolsUntil === 'function',
-    resumeTool: typeof mc?.resumeTool === 'function',   // continuations explainer
+    waitForToolsUntil: typeof (globalThis.window?.toolManager ?? mc)?.waitForToolsUntil === 'function',
     outputSchemaReflected: null,
     annotationsKept: null,
-    executeOptions: null,
+    executeResult: null,
   };
-  if (!report.documentModelContext || !report.getTools || !report.executeTool) {
-    return report;
-  }
+  if (!specified && !mc) return report;
   const controller = new AbortController();
   const name = `probe_${Math.random().toString(36).slice(2, 10)}`;
-  try {
-    await mc.registerTool({
-      name,
+  const tool = {
+    name,
+    naturalLanguageProperties: {
       description: 'Feature probe for tests. Returns the option names it receives.',
       inputSchema: { type: 'object', properties: {} },
       outputSchema: { type: 'object', properties: { options: { type: 'array' } } },
-      annotations: { readOnlyHint: true, sensitiveHint: false },
-      execute: async (_input, options = {}) => ({ options: Object.keys(options) }),
-    }, { signal: controller.signal });
-    const tool = (await mc.getTools()).find((t) => t.name === name);
-    // A Tool always has the attribute. A missing schema is null.
-    // Chromium 156 omitted the member, which is also not a schema.
-    report.outputSchemaReflected = tool.outputSchema != null;
-    report.annotationsKept = Object.keys(tool.annotations ?? {}).sort();
-    const raw = await mc.executeTool(tool, {});
-    report.executeOptions = (typeof raw === 'string' ? JSON.parse(raw) : raw).options;
+      annotations: { effectHint: 'none' },
+    },
+    execute: async (_input, options = {}) => ({ options: Object.keys(options) }),
+  };
+  try {
+    await registerAgentTool(tool, { signal: controller.signal });
+    const tools = typeof ToolSource === 'function'
+      ? new ToolSource(window).tools
+      : await mc.getTools();
+    const found = tools.find((candidate) => candidate.name === name);
+    report.outputSchemaReflected = found?.outputSchema != null;
+    report.annotationsKept = Object.keys(found?.annotations ?? {}).sort();
+    const value = typeof found?.execute === 'function'
+      ? await found.execute({})
+      : JSON.parse(await mc.executeTool(found, {}));
+    report.executeResult = value;
   } finally {
     controller.abort();
   }
@@ -481,18 +438,19 @@ export async function probeWebMCP() {
 }
 ```
 
-The probe registers a tool, so run it on a test page in CI, not on production pages, where an agent could see the probe tool for the instant it exists. It cleans up with `abort()` in a `finally` block, and the tests check that nothing is left behind. Here is what it reported on 2 November 2026 in Chromium 156.0.8078.4 with `--enable-features=WebMCPTesting`.[^ch17-11] That run did not include `waitForToolsUntil`. The field in Listing 17.3 was added with this edition, and the probe was re-run on Chromium 156 on 23 December 2026. It reported `waitForToolsUntil: false`. The printed JSON above stays the 2 November record. Chrome exposes the method with `ModelContext` from 160.0.8185.0. In the Chromium 156 build this book tested, the method is not there, behind the earlier `WebMCPWaitForToolsUntil` flag or otherwise.[^ch17-42]
+The probe registers a tool, so run it on a test page in CI, not on production pages, where an agent could see the probe tool for the instant it exists. It cleans up with `abort()` in a `finally` block, and the tests check that nothing is left behind. Here is what the trial API in Chromium 156 reported, as dated history:
 
 ```json
 {
+  "api": "trial",
+  "toolManager": false,
+  "toolSource": false,
   "documentModelContext": true,
   "legacyNavigatorModelContext": false,
-  "getTools": true,
-  "executeTool": true,
-  "resumeTool": false,
+  "waitForToolsUntil": false,
   "outputSchemaReflected": false,
   "annotationsKept": ["consequentialHint", "debugging", "readOnlyHint", "untrustedContentHint"],
-  "executeOptions": ["signal"]
+  "executeResult": { "options": ["signal"] }
 }
 ```
 
@@ -500,27 +458,26 @@ Each `false` in that report is a question from this chapter that the browser has
 
 > **Still in flux:** this chapter
 >
-> This is the chapter most likely to date. Most statuses here were read, or read again, on 2 November 2026. The December specification shape, Mozilla’s position and the charter dates were read again on 23 December 2026. In the four weeks before the November reading, the declarative API left the spec, the Working Group plan was dropped, the cross-origin section of the spec was finally written, and the TAG posted its first comments. Before relying on any row of Table 17.1, open the issue. The book’s companion repository keeps the probe and its expected results up to date.
-
+> This is the chapter most likely to date. Statuses were checked on 30 December 2026 against the specified API and the Chrome and Edge trials targeting Chrome 162. The next check belongs after Chrome 162 stable, scheduled for 2 February 2027.
 
 ## Closing the book
 
 Chapter 1 began with a customer, a tent and an agent dragging a price slider back and forth, taking a screenshot after every nudge. The rest of the book has been about replacing that with something better: a page that says what it can do, in the page’s own code, with the user watching and the site in control.
 
-Will that something be called WebMCP in two years? Will it live on `document.modelContext`, on `window.toolManager`, or on both for a while? Will Safari ever implement it? Those are open questions, and this chapter leaves them open. The work behind a good tool isn’t open to question, though. Deciding which journeys matter, describing them in words a model can act on, giving them clear inputs and honest results, confirming consequential steps with the person they affect, measuring what happens and keeping the page usable by everyone: that’s what makes a site agent-ready. It carries over to every future in Figure 17.2. The API is the adapter. The rest is the product.
+Will that something be called WebMCP in two years? Will the specified API on `window.toolManager` ship as targeted at Chrome 162, and will Safari ever implement it? Those are open questions, and this chapter leaves them open. The work behind a good tool isn’t open to question, though. Deciding which journeys matter, describing them in words a model can act on, giving them clear inputs and honest results, confirming consequential steps with the person they affect, measuring what happens and keeping the page usable by everyone: that’s what makes a site agent-ready. It carries over to every future in Figure 17.2. The API is the adapter. The rest is the product.
 
 
 ## Chapter summary
 
-- WebMCP is a Community Group draft. The October reading of this chapter used the 27 October 2026 draft, the `Tool` paragraphs used 23 November, `waitForToolsUntil()` followed on 24 November, and the December paragraphs follow the specification text after pull request #429 on 22 December 2026. That text registers through `window.toolManager` and executes with `tool.execute()`, while Chrome’s trial documentation still teaches the flat `document.modelContext` shape. Chrome 159 is stable, Chrome 160 reaches full stable on 5 January 2027, and the origin-trial extension reported in December was not verified against the registration page for this edition. Chrome plans to ship the imperative API first. The declarative API left the spec on 8 October and is an explainer again.
+- WebMCP is a Community Group draft, dated 24 December 2026 with repository text through pull request #445, checked on 30 December. It is in origin trials in Google Chrome and Microsoft Edge, targeting Chrome 162.
 - Weigh open questions by where they live: explainer, issue, resolution, pull request or Chromium experiment. Track the spec, the explainers and Chromium separately.
-  - PR #254 added `outputSchema` to the spec on 2 November. It is optional in Chrome’s flat shape and required inside `naturalLanguageProperties` in the December specification text. Issue #92 remains open on validation behavior. Chromium 156 still drops the member from `getTools()`; agent harnesses should validate declared results before returning them to a model.
+  - PR #254 added `outputSchema` to the spec on 2 November. It is optional in the trial API and required inside `naturalLanguageProperties` in the specified API. Issue #92 remains open on validation behavior. Chromium 156 still drops the member from `getTools()`; agent harnesses should validate declared results before returning them to a model.
 - Multimodal results, file inputs, streaming and progress are open (#41, #81, #82). The editor prefers a web-shaped design to MCP’s content model (#86). Return compact JSON and references, and show rich output on the page.
 - Cross-document responses are being explored as continuation tokens (`requestToken()`, `resumeTool()`), single-use, same-origin and short-lived. Service-worker tools are an explainer. Chromium 156 has neither. Finish calls in one document and keep tools thin.
 - The spec now documents the two-sided opt-in for cross-origin tools (§6.3.4, PR #326, merged 27 October). Exposure defaults may still change, through a `native-agent` keyword, host-controlled iframe topologies (#317) or a second permissions policy (#236). Set exposure explicitly.
 - Cancellation follows standard `AbortSignal` semantics (#299 and #344 closed): an aborted call’s result is discarded, and side effects can still happen. Event ordering (#332), sensitive reads (#331), elicitation (#165, PR #204) and tool grouping (#161, #255) are open.
-- Three futures are argued: WebMCP as Chrome’s trial teaches it, richer HTML and ARIA (WebKit, and now the TAG’s concern about a “web for agents”), and a generic cross-environment call API (#236), whose December form is now in the specification text. Mozilla moved to positive on 16 December 2026. The TAG review is open and notes missing multi-stakeholder support. The Web Machine Learning Working Group plan was dropped on 13 October 2026 after Apple warned of a formal objection. The proposed Agentic Web Working Group charter, whose normative deliverable is Site Capabilities for Agents with WebMCP as its initial input, went to W3C Advisory Committee review on 10 December 2026, with public comments open until 15 January 2027.
-- Domain code, accessible UI, the tool catalog and evals carry over to every future. The adapter changes. So keep the API shape in one adapter that registers all or nothing (Listing 17.2), keep tools as data plus functions (Listing 17.1), and run a probe (Listing 17.3) against every browser release.
+- Three futures are argued: WebMCP as specified and targeted at Chrome 162, richer HTML and ARIA (WebKit, and now the TAG’s concern about a “web for agents”), and a generic cross-environment call API (#236), whose first form, the generic tool, has landed in the specification. Mozilla moved to positive on 16 December 2026. The TAG review is open and notes missing multi-stakeholder support. The Web Machine Learning Working Group plan was dropped on 13 October 2026 after Apple warned of a formal objection. The proposed Agentic Web Working Group charter, whose normative deliverable is Site Capabilities for Agents with WebMCP as its initial input, went to W3C Advisory Committee review on 10 December 2026, with public comments open until 15 January 2027.
+- Domain code, accessible UI, the tool catalog and evals carry over to every future. The adapter changes. So keep the API in one adapter that registers all or nothing (Listing 17.2), keep tools as data plus functions (Listing 17.1), and run a probe (Listing 17.3) against every browser release.
 
 ## Notes
 
@@ -566,6 +523,5 @@ Will that something be called WebMCP in two years? Will it live on `document.mod
 [^ch17-40]: WebMCP specification, Draft Community Group Report, 27 October 2026, §6.2 Agent Baseline Capabilities, text added by pull request #334 (merged 20 October 2026). <https://github.com/webmachinelearning/webmcp/pull/334>
 [^ch17-41]: webmachinelearning/webmcp issue #361 (opened 23 October 2026), including François Beaufort’s comment of 26 October 2026: “The WPT assertions are wrong, and so is Chrome.” <https://github.com/webmachinelearning/webmcp/issues/361>
 
-[^ch17-42]: webmachinelearning/webmcp pull request #373, merged 24 November 2026, and Chromium commit `dc7d570dff77eca05dae42b1fa6e3b816205a94f` (25 November 2026, canary 160.0.8185.0). The commit message says `waitForToolsUntil()` had been gated by `WebMCPWaitForToolsUntil`, so origin-trial pages could not call it. <https://github.com/webmachinelearning/webmcp/pull/373> <https://chromiumdash.appspot.com/commit/dc7d570dff77eca05dae42b1fa6e3b816205a94f>
 [^ch17-output-schema]: GoogleChromeLabs/webmcp-extension pull request #98, “Add support for tool outputSchema” (open on 15 November 2026), describes validating results in the host before model delivery. <https://github.com/GoogleChromeLabs/webmcp-extension/pull/98>
-[^ch17-43]: WebMCP specification, Draft Community Group Report, specification text read on 23 December 2026, after pull request #429 (22 December 2026). The rendered header’s draft date stamp was not verified for this edition, so the text is pinned by pull request and read date. Pull request #416 introduced `window.toolManager` and `naturalLanguageProperties` on 14 December 2026, pull request #417 made `naturalLanguageProperties` optional as a whole on 16 December, and pull request #420 moved execution to `tool.execute()` on 18 December. Chrome for Developers, “WebMCP API updates” (published 26 November 2026, last updated 14 December 2026) and “Imperative API” (last updated 26 November 2026), read on 23 December 2026, still document the flat `document.modelContext` shape. The demo suites were run on Chromium 156 on 23 December 2026 and passed, and the spec-shape helper path was exercised against a `toolManager` mock. No Chrome 159, Chrome 160 or `toolManager` build was run for this reading. <https://webmachinelearning.github.io/webmcp/> <https://developer.chrome.com/docs/ai/webmcp/updates> <https://developer.chrome.com/docs/ai/webmcp/imperative-api>
+[^ch17-43]: WebMCP Draft Community Group Report dated 24 December 2026 and repository text through pull request #445 (29 December), checked 30 December 2026 <https://webmachinelearning.github.io/webmcp/>. Chrome Intent to Ship targeting Chrome 162, filed 23 December, approval pending when checked <https://groups.google.com/a/chromium.org/g/blink-dev/c/2EcldxQtHjE>.

@@ -48,3 +48,7 @@ Register override: professional developer book. Blog scaffolding and named ficti
 December 2026 status: Chrome 159 stable (8 Dec), 160 early stable/full stable 5 Jan 2027, flat trial shape vs spec `toolManager` shape, Opera AI/Neon Chat (10 Dec), spec pinned through PR #429. Note `ch01-dec` added.
 
 Text edits only. Nothing was run, built or tested from the cloned repositories in this pass (execution-risk block, recorded in `VALIDATION.md`). December claims are dated and sourced in the chapter notes. Shared evidence: `editorial/fidelity-ledger-dec-2026.md`.
+
+## Specified-API rewrite (30 December 2026)
+
+Rewritten to teach the specified API first (`window.toolManager.registerTool(tool)`, `naturalLanguageProperties`, enum hints, `ToolSource`, `tool.execute()` JSON value), with the trial API in Chrome and Edge as the transition bridged by Listing 5.3's helper. One specification, breaking-renamed before shipping. Status checked 30 December 2026: origin trials in Chrome and Edge, targeting Chrome 162. Evidence: `editorial/fidelity-ledger-specified-api.md`. Dated Chromium 156 observations keep their dates; listings changed in this pass are pending demos-repository sync and retest (see VALIDATION.md).
