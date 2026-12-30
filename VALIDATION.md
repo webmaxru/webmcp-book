@@ -1,5 +1,29 @@
 # Validation report — Tools, Not Clicks
 
+## Listings reconciliation, v3.3.1 (30 December 2026)
+
+The 41 listings that diverged between book v3.3.0 (main after PR #41) and
+demos main `9763f48` (PR #11) are reconciled byte-identical: all 115
+path-labelled listings were re-compared, 107 non-excerpt listings match
+their demo files, 7 are labelled excerpts and 1 is the Listing 6.1 IDL
+label. Canonical side per listing: book where the specified tool form was
+ahead (registered through the Listing 5.3 helper, required `outputSchema`
+added where missing), demos where specified-first discovery/execution was
+ahead, merged where both had moved, and flat trial form kept for the
+framework listings that call trial-API packages (`usewebmcp`, Angular).
+Three residual "both shapes" phrasings removed.
+
+**Run 30 December 2026.** Demos suites for every affected project:
+Chapter 6 (74 passed), Chapter 7 (31/31), Chapter 8 (17), Chapter 10
+frameworks, React (12) and Angular (5), Chapter 11 (103/103), Chapter 12
+(26), Chapter 13 (16), Chapter 14 (all checks), Chapter 15, Chapter 16,
+Chapter 17, Appendix A (26), Appendix D (22) and Appendix E — all green.
+Chapter 9: 20 passed, 1 failed (insecure-origin test), the same failure
+on demos main `9763f48` before this change, so pre-existing and not
+introduced here. Book: `python -m unittest discover -s tests` 104 tests
+OK. No new browser claims; Chromium 156 trial-API observations keep
+their dates.
+
 ## Specified-API rewrite, v3.3.0 (30 December 2026)
 
 Book version 3.3.0, "Third edition" (ISBNs unchanged). One specification,

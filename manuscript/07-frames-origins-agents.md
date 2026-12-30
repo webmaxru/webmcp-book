@@ -402,13 +402,17 @@ And that leads to a practical problem. Two frames can register tools with the sa
 
 ```js
 // Ledgerly's in-page agent: find the tools it is allowed to use.
+// Specified API first: new ToolSource(window, { fromOrigins }).tools,
+// with a 'change' event. Trial API in Chrome and Edge today:
+// document.modelContext.getTools({ fromOrigins }), with 'toolchange'.
 const SUPPORTLY = 'https://widget.supportly.example';
 
-export function discoverTools() {
+export async function discoverTools() {
   // Same-origin tools come back by default; Supportly's only if we ask
-  // for its origin AND Supportly exposed them to us. Trial API:
-  // await document.modelContext.getTools({ fromOrigins: [SUPPORTLY] })
-  const tools = new ToolSource(window, { fromOrigins: [SUPPORTLY] }).tools;
+  // for its origin AND Supportly exposed them to us.
+  const tools = typeof ToolSource === 'function'
+    ? new ToolSource(window, { fromOrigins: [SUPPORTLY] }).tools
+    : await document.modelContext.getTools({ fromOrigins: [SUPPORTLY] });
 
   // Key every tool by origin + name: two frames may both register "search".
   const catalog = new Map();
@@ -421,13 +425,16 @@ export function discoverTools() {
 
 export function watchTools(onChange, signal) {
   let pending = null;
-  const source = new ToolSource(window, { fromOrigins: [SUPPORTLY], signal });
-  source.addEventListener('change', () => {
-    // change carries no details, and frames register tools one by one,
-    // so coalesce bursts and re-read the whole list.
-    clearTimeout(pending);
-    pending = setTimeout(() => onChange(discoverTools()), 50);
-  }, { signal });
+  const source = typeof ToolSource === 'function'
+    ? new ToolSource(window, { fromOrigins: [SUPPORTLY], signal })
+    : document.modelContext;
+  source.addEventListener(
+    typeof ToolSource === 'function' ? 'change' : 'toolchange', () => {
+      // The event carries no details, and frames register tools one by one,
+      // so coalesce bursts and re-read the whole list.
+      clearTimeout(pending);
+      pending = setTimeout(async () => onChange(await discoverTools()), 50);
+    }, { signal });
 }
 ```
 
@@ -457,9 +464,15 @@ export async function runTool(tool, input, { stop, timeoutMs = 15000 } = {}) {
   const signal = AbortSignal.any([stop, AbortSignal.timeout(timeoutMs)]);
   const hints = tool.annotations ?? {};
   try {
-    // tool.execute() resolves to the JSON value. executeAgentTool()
-    // (Listing 5.3) parses the trial API's JSON string for you.
-    const value = await executeAgentTool(tool, input, { signal });
+    // Specified: tool.execute() resolves to the JSON value. Outgoing
+    // trial: executeTool() resolves to a JSON string. Normalise.
+    const raw = typeof tool.execute === 'function'
+      ? await tool.execute(input, { signal })
+      : await document.modelContext.executeTool(tool, input, { signal });
+    let value = raw;
+    if (typeof raw === 'string') {
+      try { value = JSON.parse(raw); } catch { /* plain string result */ }
+    }
     return {
       ok: true,
       origin: tool.origin,
@@ -527,7 +540,7 @@ export function toFunctionDeclarations(catalog) {
 export async function runAgent(goal, planner, { stop, maxSteps = 6, onStep = () => {} }) {
   const history = [{ role: 'user', text: goal }];
   for (let step = 0; step < maxSteps && !stop.aborted; step++) {
-    const catalog = discoverTools();                // tools can change between steps
+    const catalog = await discoverTools();          // tools can change between steps
     const decision = await planner.next({ history, tools: toFunctionDeclarations(catalog) });
 
     if (decision.answer !== undefined) {
@@ -592,6 +605,10 @@ Listings 7.8 to 7.10 are a minimal tool inspector built that way.
 // `null` means the registering document is gone. `??` would replace that
 // null with `window`. Remove the fallback when Chrome 160 reaches Stable
 // (5 January 2027).
+function toolSource(tool) {
+  return tool.source !== undefined ? tool.source : tool.window;
+}
+
 // Discovery, specified API first. The trial API in Chrome and Edge
 // discovers with document.modelContext.getTools() instead.
 async function discoverOwnTools() {
@@ -602,7 +619,9 @@ async function discoverOwnTools() {
 }
 
 function executeDiscovered(tool, args) {
-  if (typeof tool.execute === 'function') return tool.execute(args);
+  if (window.toolManager?.registerTool && typeof tool.execute === 'function') {
+    return tool.execute(args);
+  }
   // Trial API: resolves to a JSON string.
   return document.modelContext.executeTool(tool, args)
     .then((text) => { try { return JSON.parse(text); } catch { return text; } });
@@ -616,7 +635,7 @@ async function report() {
       type: 'tools',
       origin: location.origin,
       tools: tools
-        .filter((t) => t.source === window)
+        .filter((t) => toolSource(t) === window)
         .map((t) => ({
           name: t.name,
           description: t.description,
@@ -633,7 +652,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg.type !== 'execute') return;
   (async () => {
     const tools = await discoverOwnTools();
-    const tool = tools.find((t) => t.name === msg.name && t.source === window);
+    const tool = tools.find((t) => t.name === msg.name && toolSource(t) === window);
     if (!tool) return reply({ error: 'NotFound' });
     try {
       const result = await executeDiscovered(tool, msg.args);

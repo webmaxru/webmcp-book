@@ -359,6 +359,7 @@ Listing 11.4 applies all this to Trailhead’s two read-only catalogue tools.
 import { catalog } from './store.js';
 import { checkArgs } from '../shared/validate.js';
 import { fail } from '../shared/results.js';
+import { registerAgentTool } from './agent-tools.js';
 
 const LIMIT = 10;
 
@@ -385,7 +386,7 @@ const compareSchema = {
 };
 
 export async function registerCatalogTools(signal) {
-  await document.modelContext.registerTool({
+  await registerAgentTool({
     name: 'search_products',
     naturalLanguageProperties: {
     title: 'Search products',
@@ -394,6 +395,7 @@ export async function registerCatalogTools(signal) {
       'first, each with SKU, name, price in NOK, rating and whether it is in stock, plus the ' +
       'total number of matches. Does not change the cart.',
     inputSchema: searchSchema,
+    outputSchema: { type: 'object', properties: { products: { type: 'array' }, total: { type: 'integer' }, note: { type: 'string' } }, required: ['products', 'total'] },
     annotations: { effectHint: 'none' },
     },
     async execute(args) {
@@ -416,7 +418,7 @@ export async function registerCatalogTools(signal) {
     },
   }, { signal });
 
-  await document.modelContext.registerTool({
+  await registerAgentTool({
     name: 'compare_products',
     naturalLanguageProperties: {
     title: 'Compare products',
@@ -424,6 +426,7 @@ export async function registerCatalogTools(signal) {
       'Compare 2 to 4 products side by side. Returns one row per attribute (price in NOK, ' +
       'rating, stock, weight in grams and the specs of that category) with each product\'s value.',
     inputSchema: compareSchema,
+    outputSchema: { type: 'object', properties: { status: { type: 'string' }, code: { type: 'string' }, message: { type: 'string' }, products: { type: 'array' }, rows: { type: 'array' } } },
     annotations: { effectHint: 'none' },
     },
     async execute(args) {
@@ -535,6 +538,7 @@ Listing 11.6 applies the vocabulary to Trailhead’s `add_to_cart`.
 import { cart, catalog } from './store.js';
 import { checkArgs } from '../shared/validate.js';
 import { fail, refuse, needsInput } from '../shared/results.js';
+import { registerAgentTool } from './agent-tools.js';
 
 const addSchema = {
   type: 'object',
@@ -547,7 +551,7 @@ const addSchema = {
 };
 
 export async function registerCartTools(signal) {
-  await document.modelContext.registerTool({
+  await registerAgentTool({
     name: 'add_to_cart',
     naturalLanguageProperties: {
     title: 'Add to cart',
@@ -555,6 +559,8 @@ export async function registerCartTools(signal) {
       'Add 1 to 10 units of one product to the cart, by SKU. Adding a SKU that is already ' +
       'in the cart increases its quantity. Returns the cart line and the cart total in NOK.',
     inputSchema: addSchema,
+    outputSchema: { type: 'object', properties: { status: { type: 'string' }, code: { type: 'string' }, message: { type: 'string' }, line: { type: 'object' }, total: { type: 'object' } }, required: ['status'] },
+    annotations: { effectHint: 'modifies' },
     },
     async execute(args) {
       const invalid = checkArgs(addSchema, args);
@@ -683,6 +689,7 @@ import { confirmTicket } from './widget-form.js';
 import { COPY, LIMITS, PRIORITIES } from './copy.js';
 import { checkArgs } from '../shared/validate.js';
 import { fail, refuse, cancelledByUser } from '../shared/results.js';
+import { registerAgentTool } from './agent-tools.js';
 
 const searchSchema = {
   type: 'object',
@@ -716,10 +723,9 @@ const statusSchema = {
 };
 
 export async function registerWidgetTools({ signal, exposedToOrigins = [] }) {
-  const mc = document.modelContext;
   const options = { signal, exposedToOrigins };
 
-  await mc.registerTool({
+  await registerAgentTool({
     name: 'search_articles',
     naturalLanguageProperties: {
     title: COPY.searchArticles.title,
@@ -727,6 +733,7 @@ export async function registerWidgetTools({ signal, exposedToOrigins = [] }) {
       'Search Supportly\'s help articles for how-to answers about Ledgerly. Returns up to ' +
       '5 articles, best match first, each with title, link and a short excerpt.',
     inputSchema: searchSchema,
+    outputSchema: { type: 'object', properties: { articles: { type: 'array' }, note: { type: 'string' } }, required: ['articles'] },
     annotations: { effectHint: 'none' },
     },
     async execute(args) {
@@ -740,7 +747,7 @@ export async function registerWidgetTools({ signal, exposedToOrigins = [] }) {
     },
   }, options);
 
-  await mc.registerTool({
+  await registerAgentTool({
     name: 'create_ticket',
     naturalLanguageProperties: {
     title: COPY.createTicket.title,                                       // ②
@@ -749,6 +756,7 @@ export async function registerWidgetTools({ signal, exposedToOrigins = [] }) {
       'reviews and sends it in the help widget; their account and contact details are added ' +
       'automatically. Returns the ticket ID, e.g. SUP-1042, and when to expect a reply.',
     inputSchema: ticketSchema,                                            // ③
+    outputSchema: { type: 'object', properties: { status: { type: 'string' }, code: { type: 'string' }, message: { type: 'string' }, ticketId: { type: 'string' }, expectedReply: { type: 'string' } }, required: ['status'] },
     annotations: { effectHint: 'consequential' },
     },
     async execute(args, { signal }) {
@@ -775,7 +783,7 @@ export async function registerWidgetTools({ signal, exposedToOrigins = [] }) {
     },
   }, options);
 
-  await mc.registerTool({
+  await registerAgentTool({
     name: 'get_ticket_status',
     naturalLanguageProperties: {
     title: COPY.getTicketStatus.title,
@@ -784,6 +792,7 @@ export async function registerWidgetTools({ signal, exposedToOrigins = [] }) {
       'state (open, waiting_on_user or resolved), when it last changed, and the latest reply, ' +
       'quoted as its author wrote it.',
     inputSchema: statusSchema,
+    outputSchema: { type: 'object', properties: { status: { type: 'string' }, code: { type: 'string' }, message: { type: 'string' }, ticketId: { type: 'string' }, ticketState: { type: 'string' }, updated: { type: 'string' }, latestReply: { type: 'string' } } },
     annotations: { effectHint: 'none', outputTrustHint: 'untrusted' },
     },
     async execute(args) {

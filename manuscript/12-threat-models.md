@@ -264,6 +264,7 @@ Listing 12.5 is the widget's full registration. It splits its tools by risk.
 import { checkArgs, ToolInputError } from './guards.js';
 import { shapeArticles } from './result-shaping.js';
 import { helpCenter, tickets, ticketDialog } from './widget-app.js';
+import { registerAgentTool } from './agent-tools.js';
 
 const HOST = 'https://app.ledgerly.example';   // the one embedder we trust
 
@@ -271,11 +272,10 @@ const HOST = 'https://app.ledgerly.example';   // the one embedder we trust
 const invalid = (err) => ({ status: 'error', code: 'INVALID_ARGUMENT', message: err.message });
 
 export async function registerSupportTools(signal) {
-  if (!('modelContext' in document)) return;
-  const mc = document.modelContext;
+  if (!('toolManager' in window) && !('modelContext' in document)) return;
 
   // Read-only, and its output is written by strangers: say both.
-  await mc.registerTool({
+  await registerAgentTool({
     name: 'search_articles',
     naturalLanguageProperties: {
     title: 'Search help articles',
@@ -286,6 +286,7 @@ export async function registerSupportTools(signal) {
       required: ['query'],
       additionalProperties: false
     },
+    outputSchema: { type: 'object', properties: { status: { type: 'string' }, articles: { type: 'array' } } },
     annotations: { effectHint: 'none', outputTrustHint: 'untrusted' },
     },
     async execute(input) {
@@ -299,7 +300,7 @@ export async function registerSupportTools(signal) {
     }
   }, { signal, exposedToOrigins: [HOST] });
 
-  await mc.registerTool({
+  await registerAgentTool({
     name: 'get_ticket_status',
     naturalLanguageProperties: {
     title: 'Check a ticket',
@@ -310,6 +311,7 @@ export async function registerSupportTools(signal) {
       required: ['ticketId'],
       additionalProperties: false
     },
+    outputSchema: { type: 'object', properties: { status: { type: 'string' }, ticketId: { type: 'string' }, ticketState: { type: 'string' }, updated: { type: 'string' } } },
     annotations: { effectHint: 'none' },
     },
     async execute(input) {
@@ -330,7 +332,7 @@ export async function registerSupportTools(signal) {
 
   // Consequential, and NOT exposed to the embedder: only an agent working
   // with this frame directly can call it, and the user confirms in our UI.
-  await mc.registerTool({
+  await registerAgentTool({
     name: 'create_ticket',
     naturalLanguageProperties: {
     title: 'Open a support ticket',
@@ -345,6 +347,7 @@ export async function registerSupportTools(signal) {
       required: ['subject', 'body'],
       additionalProperties: false
     },
+    outputSchema: { type: 'object', properties: { status: { type: 'string' }, ticketId: { type: 'string' } }, required: ['status'] },
     annotations: { effectHint: 'consequential' },
     },
     async execute(input, { signal: call }) {

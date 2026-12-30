@@ -80,6 +80,7 @@ export function createTrailheadTools({ catalog, cart, ui }) {
       },
       required: ['query']
     },
+    outputSchema: { type: 'object', properties: { status: { type: 'string' }, code: { type: 'string' }, message: { type: 'string' }, products: { type: 'array' } } },
     annotations: { effectHint: 'none' },
     },
     async execute(input, { signal }) {
@@ -112,6 +113,8 @@ export function createTrailheadTools({ catalog, cart, ui }) {
       },
       required: ['sku', 'quantity']
     },
+    outputSchema: { type: 'object', properties: { status: { type: 'string' }, code: { type: 'string' }, message: { type: 'string' }, sku: { type: 'string' }, quantity: { type: 'integer' }, lineTotal: { type: 'object' } } },
+    annotations: { effectHint: 'modifies' },
     },
     async execute({ sku, quantity }, { signal }) {
       if (typeof sku !== 'string' || sku === '')
@@ -150,7 +153,7 @@ function checkSearchInput({ query, category, maxPrice, inStockOnly }) {
 }
 ```
 
-Registering these tools in the real store is one line, through the transition helper from Chapter 9: `for (const tool of createTrailheadTools(deps)) await registerAgentTool(tool, { signal });`. The factory’s definitions stay flat data either way, which is what makes them unit-testable. What changes is the factory. In Chapter 10’s React version the dependencies come from the component tree, here they could come from anywhere. This is also the shape Chrome’s best-practices page now asks for under “Share the application service”: the UI, the WebMCP tools and the tests all go through one service for validation, permissions and side effects, so a tool never becomes a second, less careful entrance to your app.[^ch14-12]
+Registering these tools in the real store is one line, through the transition helper from Chapter 9: `for (const tool of createTrailheadTools(deps)) await registerAgentTool(tool, { signal });`. The factory’s definitions stay plain data either way, which is what makes them unit-testable. What changes is the factory. In Chapter 10’s React version the dependencies come from the component tree, here they could come from anywhere. This is also the shape Chrome’s best-practices page now asks for under “Share the application service”: the UI, the WebMCP tools and the tests all go through one service for validation, permissions and side effects, so a tool never becomes a second, less careful entrance to your app.[^ch14-12]
 
 ### What to test
 

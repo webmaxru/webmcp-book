@@ -293,7 +293,7 @@ export async function registerAgentTool(tool, options = {}) {
       description, inputSchema, outputSchema,
       ...(annotations ? { annotations: trialAnnotations(annotations) } : {}),
       execute: tool.execute,
-    }, { signal, exposedTo: exposedToOrigins });
+    }, { signal, ...(exposedToOrigins.length ? { exposedTo: exposedToOrigins } : {}) });
   }
   throw new TypeError('WebMCP registration is unavailable in this browser');
 }
@@ -324,7 +324,7 @@ export async function executeDiscoveredTool(tool, input = {}, options = {}) {
 }
 
 export function waitForToolsUntil(promise) {
-  const host = window.toolManager ?? document.modelContext;
+  const host = globalThis.window?.toolManager ?? globalThis.document?.modelContext;
   // A synchronous InvalidStateError or NotAllowedError must not skip the
   // caller's return; any other exception propagates.
   try {
@@ -392,45 +392,53 @@ Listing 17.3 is the probe from item 11. It asks the browser what it actually sup
 ```js
 // probe.js: what does this browser's WebMCP actually support today?
 // Run it on a test page in CI, once per browser release. Not for production pages.
+// Specified API first (window.toolManager + ToolSource); the trial API
+// in Chrome and Edge today is document.modelContext.
+import { registerAgentTool } from './adapter.js';
+
 export async function probeWebMCP() {
-  const specified = typeof globalThis.window?.toolManager?.registerTool === 'function';
   const mc = globalThis.document?.modelContext;
+  const specified = typeof globalThis.window?.toolManager?.registerTool === 'function';
   const report = {
     api: specified ? 'specified' : mc ? 'trial' : null,
     toolManager: specified,
     toolSource: typeof globalThis.ToolSource === 'function',
     documentModelContext: Boolean(mc),
     legacyNavigatorModelContext: 'modelContext' in (globalThis.navigator ?? {}),
+    getTools: typeof mc?.getTools === 'function',
+    executeTool: typeof mc?.executeTool === 'function',
     waitForToolsUntil: typeof (globalThis.window?.toolManager ?? mc)?.waitForToolsUntil === 'function',
+    resumeTool: typeof mc?.resumeTool === 'function',   // continuations explainer
     outputSchemaReflected: null,
     annotationsKept: null,
-    executeResult: null,
+    executeOptions: null,
   };
   if (!specified && !mc) return report;
   const controller = new AbortController();
   const name = `probe_${Math.random().toString(36).slice(2, 10)}`;
-  const tool = {
-    name,
-    naturalLanguageProperties: {
-      description: 'Feature probe for tests. Returns the option names it receives.',
-      inputSchema: { type: 'object', properties: {} },
-      outputSchema: { type: 'object', properties: { options: { type: 'array' } } },
-      annotations: { effectHint: 'none' },
-    },
-    execute: async (_input, options = {}) => ({ options: Object.keys(options) }),
-  };
   try {
-    await registerAgentTool(tool, { signal: controller.signal });
+    await registerAgentTool({
+      name,
+      naturalLanguageProperties: {
+        description: 'Feature probe for tests. Returns the option names it receives.',
+        inputSchema: { type: 'object', properties: {} },
+        outputSchema: { type: 'object', properties: { options: { type: 'array' } } },
+        annotations: { effectHint: 'none' },
+      },
+      execute: async (_input, options = {}) => ({ options: Object.keys(options) }),
+    }, { signal: controller.signal });
     const tools = typeof ToolSource === 'function'
       ? new ToolSource(window).tools
       : await mc.getTools();
-    const found = tools.find((candidate) => candidate.name === name);
-    report.outputSchemaReflected = found?.outputSchema != null;
-    report.annotationsKept = Object.keys(found?.annotations ?? {}).sort();
-    const value = typeof found?.execute === 'function'
-      ? await found.execute({})
-      : JSON.parse(await mc.executeTool(found, {}));
-    report.executeResult = value;
+    const tool = tools.find((t) => t.name === name);
+    // A Tool always has the attribute. A missing schema is null.
+    // Chromium 156 omitted the member, which is also not a schema.
+    report.outputSchemaReflected = tool?.outputSchema != null;
+    report.annotationsKept = Object.keys(tool?.annotations ?? {}).sort();
+    const raw = typeof tool?.execute === 'function' && specified
+      ? await tool.execute({})
+      : await mc.executeTool(tool, {});
+    report.executeOptions = (typeof raw === 'string' ? JSON.parse(raw) : raw).options;
   } finally {
     controller.abort();
   }

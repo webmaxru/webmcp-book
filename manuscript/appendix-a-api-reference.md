@@ -18,6 +18,11 @@ Listing A.1 is the specification’s IDL. It’s short, and that tells you somet
 **Listing A.1** `appendices/a-api-reference/webmcp.idl` — the specified WebMCP IDL (draft dated 24 December 2026, repository text through pull request #445). The trial API differs, see Table A.0
 
 ```webidl
+// The specified WebMCP API, spec draft through PR #445 (29 December
+// 2026). One specification, still evolving. The outgoing Chrome/Edge
+// origin-trial API (document.modelContext, getTools()/executeTool(),
+// flat tools, boolean annotations, toolchange/toolactivated/
+// toolcancel) is not in this IDL; it is the transition fallback.
 partial interface Window {
   [SecureContext] readonly attribute ToolManager toolManager;
 };

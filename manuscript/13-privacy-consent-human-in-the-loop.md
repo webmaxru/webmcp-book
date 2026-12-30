@@ -105,16 +105,17 @@ Listing 13.2 registers `get_cart` and `checkout`. The interesting part is what e
 ```js
 // Trailhead's cart and checkout tools. The page, not the agent, owns the final step.
 import { confirmOrder } from './confirm-sheet.js';
+import { registerAgentTool } from './agent-tools.js';
 
 export async function registerCheckoutTools({ cart, account, orders, signal }) {
-  const mc = document.modelContext;
 
-  await mc.registerTool({
+  await registerAgentTool({
     name: 'get_cart',
     naturalLanguageProperties: {
     title: 'View cart',
     description: 'List the items in the cart with prices in NOK and the order total.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    outputSchema: { type: 'object', properties: { lines: { type: 'array' }, total: { type: 'object' }, shipTo: { type: 'string' }, payWith: { type: 'string' } }, required: ['lines', 'total'] },
     annotations: { effectHint: 'none' },
     },
     async execute() {
@@ -128,7 +129,7 @@ export async function registerCheckoutTools({ cart, account, orders, signal }) {
     }
   }, { signal });
 
-  await mc.registerTool({
+  await registerAgentTool({
     name: 'checkout',
     naturalLanguageProperties: {
     title: 'Place your order',
@@ -137,6 +138,7 @@ export async function registerCheckoutTools({ cart, account, orders, signal }) {
       'places it on the page. Returns status "placed", or "cancelled_by_user" if the user ' +
       'backs out. Never charges without the user.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    outputSchema: { type: 'object', properties: { status: { type: 'string' }, code: { type: 'string' }, message: { type: 'string' }, orderId: { type: 'string' }, total: { type: 'object' } }, required: ['status'] },
     annotations: { effectHint: 'consequential' },
     },
     async execute(_input, { signal: call }) {
@@ -357,6 +359,9 @@ Three practices make Trailhead's agent features accessible in their own right.
 
 ```js
 // Tell everyone, including screen-reader users, when an agent is acting on this page.
+// Trial-API listing: toolactivated/toolcancel/toolchange were removed
+// from the specified API, so on that surface this attaches nothing —
+// wrap execute() for presence that survives the transition.
 export function showAgentPresence() {
   if (!('modelContext' in document)) return;
   const banner = document.querySelector('#agent-presence');   // role="status" in the HTML
