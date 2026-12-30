@@ -116,7 +116,7 @@ Between 15 October and 2 November, five more commits landed on the specification
 
 It did not stand still. PR #254, which adds optional `outputSchema` to `ModelContextTool` and what is now `Tool`, merged on 2 November 2026 and reached stable Chrome in 159. PR #348, which replaces `RegisteredTool` with `Tool` and renames `window` to `source`, merged on 19 November 2026. Chrome exposes that object starting in 160.0.8173.0 (Appendix E). PR #373, which adds `waitForToolsUntil(promise)`, merged on 24 November 2026. Chrome exposes that method with `ModelContext` starting in 160.0.8185.0. That is a later canary than 160.0.8173.0. Appendix E keeps the two builds apart. The specification’s timeout is implementation-defined. The 10 seconds in that Chrome revision are a console warning and the agent’s observation timeout, not a flip of the document back to ready (Chapter 5).[^ch15-36]
 
-Read the table as one story, not two APIs. There is one specification, and it was breaking-renamed before shipping: registration to `window.toolManager`, agent-facing fields under `naturalLanguageProperties`, discovery to `ToolSource`, execution to `tool.execute()` resolving to a JSON value. Chrome’s and Edge’s trials still run the earlier trial API, and Chrome’s documentation still teaches it. The specification is ahead; the docs lag. That gap, not a split into two shapes, is what the transition helper bridges.[^ch15-dec]
+Read the table as one story, not two APIs. There is one specification, and it was breaking-renamed before shipping: registration to `window.toolManager`, agent-facing fields under `naturalLanguageProperties`, discovery to `ToolSource`, execution to `tool.execute()` resolving to a JSON value. Chrome’s and Edge’s trials still run the earlier trial API, and Chrome’s documentation still teaches it. The specification is ahead; the docs lag. That gap is what the transition helper bridges.[^ch15-dec]
 
 > **Still in flux:** *Error types.* Pull request #339 replaced `UnknownError` with specific exception types on 8 October 2026.[^ch15-9] Chromium 156 still rejects with `UnknownError` when a tool throws or when you call a tool that was unregistered (I re-ran those cases on 2 November 2026), so code that branches on `err.name` should accept both for now. Chromium itself has already caught up on its main branch: a change that makes `executeTool()` reject with the specific types landed on 16 October, after the Chrome 157 branch point, so Chrome 158 (in beta as of 2 November) should be the first release with it. I could not test that build here.[^ch15-35] *Result serialization.* The spec says a tool that returns the string `"hi"` resolves `executeTool()` to the JSON string `'"hi"'`, while Chromium returns the bare string. In issue #361, François Beaufort of Google, who wrote the pull request behind that part of the spec, answered on 26 October that “The WPT assertions are wrong, and so is Chrome”, and proposed that `undefined` should map to `null` instead of rejecting.[^ch15-18] Expect Chromium to change here. *The declarative API.* It is in Chrome’s trial and documentation, and out of the spec.[^ch15-16][^ch15-9] *Which improvements the extension tests.* chromestatus says the extension exists to gather data on improvements suggested by trial feedback, but doesn’t list them.[^ch15-10]
 
@@ -153,15 +153,38 @@ export function detectWebMCP(win = globalThis) {
 }
 
 // Register tools only where the platform supports them; the page works either way.
-// Tools are written in the specified form; registerAgentTool (Listing 5.3)
-// adapts them to the trial API in Chrome and Edge today.
+// Tools are written in the specified form. The helper below is
+// Listing 5.3's policy: specified API first, trial API in Chrome and
+// Edge today.
+async function registerAgentTool(tool, { signal } = {}, win = globalThis) {
+  if (win.toolManager?.registerTool) {
+    return win.toolManager.registerTool({
+      ...tool, ...(signal ? { signal } : {}),
+    });
+  }
+  const nl = tool.naturalLanguageProperties;
+  if (!nl) throw new TypeError(`Tool "${tool.name}" is generic and has no trial equivalent`);
+  const { title, description, inputSchema, outputSchema, annotations } = nl;
+  return win.document.modelContext.registerTool({
+    name: tool.name,
+    ...(title ? { title } : {}),
+    description, inputSchema, outputSchema,
+    ...(annotations ? { annotations: {
+      readOnlyHint: annotations.effectHint === 'none',
+      consequentialHint: annotations.effectHint === 'consequential',
+      untrustedContentHint: annotations.outputTrustHint === 'untrusted',
+      ...(annotations.audienceHint === 'developer' ? { debugging: true } : {}),
+    } } : {}),
+    execute: tool.execute,
+  }, { signal });
+}
 export async function registerIfSupported(tools, { signal } = {}, win = globalThis) {
   const support = detectWebMCP(win);
   const registered = [];
   if (!support.available || support.policyAllows === false) return { registered, support };
   for (const tool of tools) {
     try {
-      await registerAgentTool(tool, { signal });
+      await registerAgentTool(tool, { signal }, win);
       registered.push(tool.name);
     } catch (err) {
       console.warn(`WebMCP: "${tool.name}" was not registered (${err.name}: ${err.message})`);

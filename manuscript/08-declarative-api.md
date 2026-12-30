@@ -438,6 +438,9 @@ Listing 8.8 uses them for the confirmation step that `book_table` depends on. Wh
 
 ```js
 // agent-feedback.js: tell the person what the agent just did to a form.
+// Trial-API listing (declarative forms are a Chrome-docs surface, absent
+// from the specified API, and toolactivated/toolcancel were removed
+// there): on the specified surface this attaches nothing.
 const banner = document.querySelector('#agent-banner');
 
 if ('modelContext' in document) {

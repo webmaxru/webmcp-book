@@ -23,3 +23,7 @@ not re-asserted here.
 
 Not claimed: any browser shipping the specified API by default; blanket
 Chromium-based-browser support; Chrome 162 as a promise rather than a target.
+
+## v3.3.1 listings reconciliation (30 December 2026)
+
+No new claims. The 41 diverged listings were reconciled against the same sources above; framework listings calling trial-API packages keep the flat trial form Chapter 10 already describes. Byte identity and test runs are recorded in VALIDATION.md.

@@ -96,6 +96,7 @@ Listing 6.2 registers Trailhead’s two catalogue tools. Neither changes anythin
 ```js
 import { catalog } from './store.js';
 import { showProducts } from './ui.js';
+import { registerAgentTool } from './agent-tools.js';
 
 const CATEGORIES = ['tents', 'sleeping-bags', 'backpacks', 'footwear', 'clothing'];
 
@@ -184,6 +185,7 @@ Listing 6.3 is Trailhead’s `checkout`. Compare it with Fjord Table’s `book_t
 ```js
 import { cart, orders } from './store.js';
 import { confirmCheckout } from './ui.js';
+import { registerAgentTool } from './agent-tools.js';
 
 export function registerCheckoutTool(signal) {
   return registerAgentTool({
@@ -231,6 +233,7 @@ Listing 6.4 registers a tool that only Trailhead’s developers should ever see:
 
 ```js
 import { cart } from './store.js';
+import { registerAgentTool } from './agent-tools.js';
 
 // Call this only in development builds, e.g. behind import.meta.env.DEV in Vite.
 export async function registerDebugTools(signal) {
@@ -287,18 +290,30 @@ The specified API gives your page no lifecycle events. The trial API fires `tool
 ```js
 import { activityLog, agentBanner } from './ui.js';
 
-// Transition only: the trial API fires these on document.modelContext.
-// The specified API has no lifecycle events. Do not build on them.
-export function watchTrialLifecycle({ signal }) {
-  document.modelContext?.addEventListener('toolactivated', (e) => {  // ①
+// Page-wide observers. They see every tool on this document, including ones
+// registered by other modules, but only two moments of each call.
+//
+// Trial API only: the specified API (spec draft through PR #445) removed
+// toolactivated/toolcancel — there is no lifecycle event to listen to,
+// and window.toolManager is not an EventTarget. On the specified
+// surface this attaches nothing and returns false; wrap execute (see
+// tracked() below) for start/finish observation that survives the
+// transition. Discovery change is ToolSource's 'change' event.
+export function watchToolLifecycle({ signal }) {
+  const target = typeof window.toolManager?.registerTool === 'function'
+    ? null
+    : document.modelContext;
+  if (!target?.addEventListener) return false;
+  target.addEventListener('toolactivated', (e) => {                   // ①
     activityLog.add(`▶ ${e.toolName}`);
   }, { signal });
-  document.modelContext?.addEventListener('toolcancel', (e) => {     // ②
+  target.addEventListener('toolcancel', (e) => {                      // ②
     activityLog.add(`■ ${e.toolName} cancelled`);
   }, { signal });
+  return true;
 }
 
-// The durable mechanism: a tool that wants the page to show
+// There is no "tool finished" event, so a tool that wants the page to show
 // "agent working…" until it settles wraps its own execute callback.
 export function tracked(name, execute) {                               // ③
   return async (input, options) => {
@@ -384,6 +399,7 @@ Most tools finish in milliseconds. Some don’t. Trailhead’s `compare_products
 ```js
 import { catalog } from './store.js';
 import { tracked } from './tool-lifecycle.js';
+import { registerAgentTool } from './agent-tools.js';
 
 const PAGE_DEADLINE_MS = 8000;   // Trailhead's own limit, independent of the agent
 
@@ -484,6 +500,7 @@ Listing 6.7 applies this to Trailhead’s cart tools and adds one convention: ev
 
 ```js
 import { cart, catalog } from './store.js';
+import { registerAgentTool } from './agent-tools.js';
 
 // A tool-level failure: a stable code to branch on and a sentence to act on.
 const fail = (code, message, details = {}) => ({ status: 'error', code, message, ...details });
@@ -601,10 +618,12 @@ export function syncCheckoutTool(cartSnapshot) {
   }
 }
 
-// Development aid, trial API only: one toolchange per change.
+// Development aid: one toolchange per registration or unregistration.
+// Trial API only: the specified API has no toolchange — observe
+// ToolSource 'change' instead (createToolSource in the helper).
 export function countToolChanges({ signal }) {                        // ②
   let changes = 0;
-  document.modelContext.addEventListener('toolchange', () => {
+  document.modelContext?.addEventListener('toolchange', () => {
     changes += 1;
     console.debug(`[webmcp] toolchange #${changes}`);
   }, { signal });

@@ -6,6 +6,21 @@ Each version is a Git tag `vX.Y.Z`. Its GitHub Release carries the PDF, the EPUB
 
 ## [Unreleased]
 
+## [3.3.1] - 2026-12-30
+
+Listings reconciliation. The 41 listings that had diverged between the
+book and the demos repository in the parallel v3.3.0 and transition-helper
+rewrites are byte-identical again: every path-labelled listing matches its
+demo file. Where the book listing was ahead, the demo now carries the
+specified tool form registered through the Listing 5.3 helper, with the
+required `outputSchema`; where the demo was ahead, the book now carries
+the demo's specified-first discovery, execution and transition notes.
+Framework listings that call trial-API packages (`usewebmcp`, Angular's
+experimental provider) stay in the flat trial form those packages accept,
+as Chapter 10 already states. Three residual "both shapes" phrasings are
+gone: one specification, still evolving, with the trial API in Chrome and
+Edge as the transition.
+
 ## [3.3.0] - 2026-12-30
 
 One specification, taught specified-first. WebMCP was breaking-renamed before shipping, and this edition now reads the way the platform stands: the specified API first, the trial API in Chrome and Edge as the transition your code bridges today.

@@ -44,13 +44,18 @@ Before writing any tool, paste Listing 9.1 into the DevTools console of the page
 
 ```js
 // Paste into the DevTools console on the page you are working on.
+// Specified API first (toolManager + ToolSource); trial API second
+// (document.modelContext). One specification, still evolving.
 ({
   secureContext: window.isSecureContext,
-  webmcp: 'modelContext' in document,
-  registerTool: typeof document.modelContext?.registerTool,
+  surface: typeof window.toolManager?.registerTool === 'function' ? 'specified'
+    : typeof document.modelContext?.registerTool === 'function' ? 'trial' : null,
   toolManager: typeof window.toolManager?.registerTool,
+  toolSource: typeof ToolSource,
+  modelContext: typeof document.modelContext?.registerTool,
   getTools: typeof document.modelContext?.getTools,
   executeTool: typeof document.modelContext?.executeTool,
+  toolCompositionPolicy: document.featurePolicy?.allowsFeature('tool-composition') ?? 'unknown',
   toolsPolicy: document.featurePolicy?.allowsFeature('tools') ?? 'unknown'
 })
 ```
@@ -135,7 +140,7 @@ Listing 9.2 pins the standalone `@w3c/webmcp-polyfill` build to version 0.1.1 an
 
 ### Tools as thin wrappers
 
-Listing 9.3 holds Fjord Table’s two tools. They are the tools from Chapters 4 and 5, tidied into one module and written against the canonical schema from the book’s project list, so `search_availability` now takes an optional seating preference. The module ends with the book’s transition helper, `registerAgentTool()`. Keep your own tool definitions flat, exactly as printed here, and let that one function regroup them for whichever registration home the browser offers.
+Listing 9.3 holds Fjord Table’s two tools. They are the tools from Chapters 4 and 5, tidied into one module and written against the canonical schema from the book’s project list, so `search_availability` now takes an optional seating preference. The module ends with the book’s transition helper, `registerAgentTool()`. Write your own tool definitions in the specified form, exactly as printed here, and let that one function adapt them to whichever registration home the browser offers.
 
 **Listing 9.3** `chapters/09-first-webmcp-app/webmcp/tools.js` — Fjord Table’s two tools, wrapping code the page already has
 
@@ -397,7 +402,8 @@ Listing 9.5 is the whole harness.
 
 ```js
 // test-agent.js: the Test Agent, a minimal in-page agent for development and CI.
-// It lists tools with getTools(), asks a planner what to do next, runs each call
+// It lists tools (ToolSource on the specified API, getTools() on the
+// outgoing trial API), asks a planner what to do next, runs each call
 // with tool.execute() or executeTool(), whichever the build offers, and keeps
 // a transcript. It is a harness, not a product agent.
 // Note: In browsers, avoid importing from ./node_modules/... directly. Use a bare
@@ -409,7 +415,17 @@ import { Validator } from '@cfworker/json-schema';
 export function createTestAgent({ planner, maxSteps = 6, log = console.info } = {}) {
   const transcript = [];
 
-  const tools = () => document.modelContext.getTools();
+  const tools = async () => {
+    if (typeof ToolSource === 'function') {
+      const source = new ToolSource(window);
+      if (!source.tools.length) {
+        await new Promise((resolve) =>
+          source.addEventListener('change', resolve, { once: true }));
+      }
+      return source.tools;
+    }
+    return document.modelContext.getTools();
+  };
 
   async function call(name, args = {}, { signal } = {}) {
     const tool = (await tools()).find((t) => t.name === name);
@@ -453,7 +469,10 @@ export const scripted = (...steps) => ({ transcript }) => {
 };
 
 function parse(raw) {
-  try { return JSON.parse(raw); } catch { return raw; }   // Chromium returns plain strings as-is
+  // Specified tool.execute() resolves to the JSON value already; trial
+  // executeTool() resolves to a JSON string. Normalise to the value.
+  if (typeof raw !== 'string') return raw;
+  try { return JSON.parse(raw); } catch { return raw; }
 }
 
 function checkOutput(toolName, schema, result) {
@@ -740,7 +759,7 @@ The API calls in this chapter fit on one screen. Everything around them, the fla
 
 - For local development, enable `chrome://flags/#enable-webmcp-testing` in Chrome (or “WebMCP for testing” in `edge://flags`). WebMCP is in origin trials in Google Chrome and Microsoft Edge, targeting Chrome 162, and is off by default. The API exists only in secure contexts: HTTPS or `localhost`. On an insecure origin it’s simply missing, with no error.
 - Check a page in seconds with Listing 9.1. Under `Permissions-Policy: tools=()`, `document.modelContext` still exists in Chromium 156, but `registerTool()` throws `NotAllowedError`. Feature detection isn’t enough. Handle the registration error too.
-- Build in three layers. The page works first. A start-up module decides whether to use native WebMCP, an opt-in polyfill or nothing. The tools are thin wrappers over the page’s own functions (“Share the application service,” in the words of Chrome’s best practices), so the agent path ends in the same code and the same UI as a person’s. Keep tool definitions flat and register them through one transition helper (`registerAgentTool()`) that feature-detects `window.toolManager` against `document.modelContext` and regroups the agent-facing fields under `naturalLanguageProperties`, where an `outputSchema` is required.
+- Build in three layers. The page works first. A start-up module decides whether to use native WebMCP, an opt-in polyfill or nothing. The tools are thin wrappers over the page’s own functions (“Share the application service,” in the words of Chrome’s best practices), so the agent path ends in the same code and the same UI as a person’s. Write tool definitions in the specified form and register them through one transition helper (`registerAgentTool()`) that feature-detects `window.toolManager` against `document.modelContext`; the agent-facing fields sit under `naturalLanguageProperties`, where an `outputSchema` is required.
 - Register the tools as one set. Keep the `AbortController` you register them with, and abort it when any registration fails, so agents never see half a workflow.
 - Load a polyfill only by choice, pinned and with an integrity hash. `@w3c/webmcp-polyfill` 0.1.1 leaves an existing context alone, requires a secure context and does not validate tool arguments or implement declarative forms.[^ch09-w3c]
 - Explore with Chrome’s tools. The DevTools WebMCP pane lists tools as agents see them, logs every call and runs tools by hand. The Model Context Tool Inspector runs tools manually or through Gemini. The Example Agentic Chrome Extension is a working agent that takes annotations at their word: it always asks before a `consequentialHint` tool runs.

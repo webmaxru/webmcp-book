@@ -46,6 +46,7 @@ Listing 10.1 does all five in about thirty lines. You won’t ship it (the packa
 
 ```ts
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { hasWebMCP, registerAgentTool } from './agent-tools';
 
 // The specified tool form (Chapter 5). The helper adapts it to the
 // trial API in Chrome and Edge today.
@@ -56,14 +57,10 @@ export interface AgentTool {
     description: string;
     inputSchema: object;
     outputSchema: object;
-    annotations?: WebMCP.ToolAnnotations;
+    annotations?: { effectHint?: string; outputTrustHint?: string; audienceHint?: string };
   };
   execute: (input: Record<string, unknown>, options: { signal: AbortSignal }) => unknown;
 }
-interface ToolManagerLike {
-  registerTool(tool: object, options?: object): Promise<undefined>;
-}
-
 // What a WebMCP hook has to do, in about thirty lines.
 export function useAgentTool(tool: AgentTool, enabled = true): void {
   // ① Keep the latest render's tool, so calls see current props and state.
@@ -97,7 +94,7 @@ export function useAgentTool(tool: AgentTool, enabled = true): void {
 
 ② The effect’s dependency is a serialized copy of the agent-facing metadata. A re-render that changes only state leaves that string the same, and nothing is re-registered. A new description produces a new string, and React runs the cleanup (unregister) and then the effect again (register).
 
-③ Without either API the hook does nothing, and the component renders as it always did. With one, the same `AgentTool` definition, written in the specified form, goes through Listing 5.3’s helper. That branch is Chapter 9’s `registerAgentTool()` idea inside the hook, and it is the only place in the app that should know both shapes exist. Note what the interface now requires. `inputSchema` and `outputSchema` are no longer optional, because both are required inside `naturalLanguageProperties` for an agent-visible tool in the current draft. A tool that cannot state its result shape is not ready to register in that shape (Chapter 11).
+③ Without either API the hook does nothing, and the component renders as it always did. With one, the same `AgentTool` definition, written in the specified form, goes through Listing 5.3’s helper. That branch is Chapter 9’s `registerAgentTool()` idea inside the hook, and it is the only place in the app that should know about the transition. Note what the interface now requires. `inputSchema` and `outputSchema` are no longer optional, because both are required inside `naturalLanguageProperties` for an agent-visible tool in the current draft. A tool that cannot state its result shape is not ready to register (Chapter 11).
 
 ④ The cleanup aborts the registration signal. This is the only way to unregister a tool. The specification has no `unregisterTool()`: aborting the signal removes the tool and notifies watchers.[^ch10-2]
 
@@ -162,21 +159,17 @@ export function AgentTools() {
 
   useWebMCP({
     name: 'search_products',
-    naturalLanguageProperties: {
     description: 'Search the Trailhead catalog of outdoor gear. Returns matching products with SKU, name, price in NOK, rating and stock status.',
     inputSchema: searchProductsSchema,
-    annotations: { effectHint: 'none' },
-    },
+    annotations: { readOnlyHint: true },
     execute: searchProductsTool,
   });
 
   useWebMCP({
     name: 'compare_products',
-    naturalLanguageProperties: {
     description: 'Compare 2 to 4 products side by side by price, rating, weight and stock. Also shows the comparison to the user.',
     inputSchema: compareProductsSchema,
-    annotations: { effectHint: 'none' },
-    },
+    annotations: { readOnlyHint: true },
     execute: (input) => {
       const result = compareProductsTool(input);
       if (!('error' in result)) navigate(`/compare?skus=${input.skus.join(',')}`);
@@ -186,19 +179,15 @@ export function AgentTools() {
 
   useWebMCP({
     name: 'add_to_cart',
-    naturalLanguageProperties: {
     description: 'Add a product to the shopping cart by SKU. Returns the updated item count and total.',
     inputSchema: addToCartSchema,
-    },
     execute: addToCartTool,
   });
 
   useWebMCP({
     name: 'get_cart',
-    naturalLanguageProperties: {
     description: 'Read the current shopping cart: lines, item count and total in NOK.',
-    annotations: { effectHint: 'none' },
-    },
+    annotations: { readOnlyHint: true },
     execute: getCartTool,
   });
 
@@ -357,11 +346,9 @@ export function CartPage() {
   // A view-scoped, consequential tool: it exists only on this page, and only with items in the cart.
   useWebMCP({
     name: 'checkout',
-    naturalLanguageProperties: {
     description: 'Place the order for everything in the cart. The user must confirm in the page\'s own dialog; nothing is ordered until they click "Place order". Returns the order ID, status "cancelled_by_user" if the user declines, or status "refused" if the cart changed before they confirmed.',
-    annotations: { effectHint: 'consequential' },
+    annotations: { consequentialHint: true },
     enabled: cart.itemCount > 0,
-    },
     execute: (_input, { signal }) => checkout(signal),
   });
 
@@ -554,9 +541,17 @@ export function AgentActivity() {
       timer = setTimeout(() => setMessage(null), 4000);
     };
     listeners.add(show);
+    // During the transition the trial API's events feed the same bus.
+    const mc = (document as any).modelContext;
+    const onActivated = (e: any) => show(`Agent is using ${e.toolName}`);
+    const onCancel = (e: any) => show(`Agent cancelled ${e.toolName}`);
+    mc?.addEventListener?.('toolactivated', onActivated);
+    mc?.addEventListener?.('toolcancel', onCancel);
     return () => {
       clearTimeout(timer);
       listeners.delete(show);
+      mc?.removeEventListener?.('toolactivated', onActivated);
+      mc?.removeEventListener?.('toolcancel', onCancel);
     };
   }, []);
 
@@ -607,7 +602,6 @@ export const appConfig: ApplicationConfig = {
     provideExperimentalWebMcpTools([                      // app-wide: registered for the app's lifetime
       {
         name: 'search_products',
-        naturalLanguageProperties: {
         description: 'Search the Trailhead catalog of outdoor gear. Returns matching products with SKU, name, price in NOK, rating and stock status.',
         inputSchema: {
           type: 'object',
@@ -619,8 +613,7 @@ export const appConfig: ApplicationConfig = {
           required: ['query'],
           additionalProperties: false,
         },
-        annotations: { effectHint: 'none' },
-        },
+        annotations: { readOnlyHint: true },
         execute: ({ query, category, maxPrice }) => {
           if (typeof query !== 'string') return { status: 'error', code: 'INVALID_ARGUMENT', message: 'query must be a string.' };
           if (category !== undefined && !CATEGORIES.includes(category)) {
@@ -656,11 +649,9 @@ export const routes: Routes = [
       provideExperimentalWebMcpTools([   // registered while /cart is active
         {
           name: 'get_cart',
-          naturalLanguageProperties: {
           description: 'Read the current shopping cart: lines and total in NOK.',
           inputSchema: { type: 'object', properties: {} },
-          annotations: { effectHint: 'none' },
-          },
+          annotations: { readOnlyHint: true },
           execute: () => inject(CartService).snapshot(),
         },
       ]),

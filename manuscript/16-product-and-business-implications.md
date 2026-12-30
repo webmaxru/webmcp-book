@@ -106,7 +106,8 @@ export interface CatalogEntry {
   journey: Journey;              // which user journey this tool serves
   owner: string;                 // the team that answers for its behaviour
   evalSuite: string;             // the task suite that must pass before it ships
-  annotations: WebMCP.ToolAnnotations;
+  annotations: { effectHint?: 'none' | 'modifies' | 'consequential';
+    outputTrustHint?: 'trusted' | 'untrusted'; audienceHint?: 'user' | 'developer' };
 }
 
 export const toolCatalog = [
@@ -122,7 +123,6 @@ export const toolCatalog = [
   },
   {
     name: 'compare_products',
-    naturalLanguageProperties: {
     title: 'Compare products',
     description:
       'Compare 2 to 4 products side by side by SKU. Opens the comparison ' +
@@ -202,7 +202,6 @@ export function withMeasurement(
 ): WebMCP.ModelContextTool {
   return {
     ...tool,
-    },
     async execute(input, options) {
       const started = performance.now();
       const done = (outcome: Outcome, code?: string) =>
